@@ -1,0 +1,5 @@
+# Pinned inputs for the mock runtime example (illustrative).
+runtime = mock_runtime
+runtime_version = 1.0.0
+loader = forge-mod-loader
+world_seed = 12345

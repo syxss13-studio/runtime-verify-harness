@@ -1,0 +1,154 @@
+{
+  "name": "mock-runtime-candidate",
+  "patch": "candidate-fix-mixin-breaks-sync",
+  "environment": {
+    "versions": "versions.lock",
+    "side": "dedicated_server",
+    "runtime": "mock"
+  },
+  "workdir": ".",
+  "output_dir": "out/candidate",
+  "clean_paths": [
+    "state"
+  ],
+  "stages": {
+    "build_gate": {
+      "command": [
+        "{python}",
+        "mock_runtime.py",
+        "build"
+      ],
+      "timeout_seconds": 60
+    },
+    "headless_boot": {
+      "command": [
+        "{python}",
+        "mock_runtime.py",
+        "boot"
+      ],
+      "ready_patterns": [
+        "Done \\(.*\\)! For help, type"
+      ],
+      "timeout_seconds": 20,
+      "stop_input": "stop\n",
+      "shutdown_grace_seconds": 5
+    },
+    "invariant_checks": {
+      "invariants": [
+        {
+          "name": "build_succeeded",
+          "type": "log_contains",
+          "pattern": "BUILD SUCCESSFUL"
+        },
+        {
+          "name": "mixins_applied",
+          "type": "log_contains",
+          "pattern": "Mixin configurations applied"
+        },
+        {
+          "name": "scenario_completed",
+          "type": "log_contains",
+          "pattern": "Scripted scenario finished at tick 300"
+        },
+        {
+          "name": "lifecycle_order",
+          "type": "log_order",
+          "patterns": [
+            "Applying mixin configurations",
+            "Constructing mods",
+            "Registering event listeners",
+            "Loading script hooks",
+            "Scripted client connected"
+          ]
+        },
+        {
+          "name": "clean_shutdown",
+          "type": "log_contains",
+          "pattern": "Saving worlds"
+        },
+        {
+          "name": "no_sync_warning",
+          "type": "log_absent",
+          "pattern": "client value differs from server value"
+        },
+        {
+          "name": "server_coins_after_scenario",
+          "type": "state_equals",
+          "file": "state/server_state.json",
+          "expected": {
+            "players.scripted_client.inventory.coins": 15,
+            "world.reloads": 1
+          }
+        },
+        {
+          "name": "client_server_state_equal",
+          "type": "state_sync",
+          "server": "state/server_state.json",
+          "client": "state/client_state.json",
+          "paths": [
+            "players",
+            "world"
+          ],
+          "tick_paths": [
+            "ticks"
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "clean_boot",
+      "env": {
+        "MOCK_INJECT": "desync"
+      }
+    },
+    {
+      "name": "build_error",
+      "env": {
+        "MOCK_INJECT": "build"
+      }
+    },
+    {
+      "name": "mixin_injection_failure",
+      "env": {
+        "MOCK_INJECT": "none"
+      }
+    },
+    {
+      "name": "loader_api_mismatch",
+      "env": {
+        "MOCK_INJECT": "loader_api"
+      }
+    },
+    {
+      "name": "lua_hook_error",
+      "env": {
+        "MOCK_INJECT": "lua"
+      }
+    },
+    {
+      "name": "state_desync",
+      "env": {
+        "MOCK_INJECT": "desync"
+      }
+    },
+    {
+      "name": "boot_hang",
+      "env": {
+        "MOCK_INJECT": "hang"
+      },
+      "stages": {
+        "headless_boot": {
+          "timeout_seconds": 3
+        }
+      }
+    },
+    {
+      "name": "sync_regression",
+      "env": {
+        "MOCK_INJECT": "desync"
+      }
+    }
+  ]
+}

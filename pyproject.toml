@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "runtime-verify-harness"
+version = "0.1.0"
+description = "Deterministic staged verification and structured regression traces for JVM/Lua game-runtime and mod backend patches."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Syxss13 Studio", email = "founder@syxss13.com" }]
+keywords = ["verification", "regression-testing", "game-runtime", "mod-loader", "headless-testing"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://syxss13.com"
+"Engineering note" = "https://syxss13.com/engineering/deterministic-runtime-verification"
+
+[project.scripts]
+runtime-verify = "runtime_verify.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["runtime_verify*"]

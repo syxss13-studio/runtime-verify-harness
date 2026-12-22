@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install (no runtime dependencies)
+        run: python -m pip install .
+
+      - name: Run test suite
+        run: python -m unittest discover -s tests -t tests -v
+
+      - name: Example pipeline smoke check
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd examples
+          # The example intentionally contains injected failures, so a failing
+          # verdict (exit 1) is expected; exit 2 would mean a usage/config error.
+          runtime-verify run pipeline.json || test $? -eq 1
+          python - <<'PY'
+          import json
+          run = json.load(open("out/baseline/run.json"))
+          by_name = {r["scenario"]: r for r in run["scenarios"]}
+          assert by_name["clean_boot"]["verdict"] == "pass", by_name["clean_boot"]["verdict"]
+          assert by_name["mixin_injection_failure"]["diagnostics"][0]["category"] == "mixin_injection_error"
+          assert by_name["lua_hook_error"]["diagnostics"][0]["category"] == "lua_runtime_error"
+          assert by_name["state_desync"]["first_divergence"]["tick"] == 240
+          print("baseline example OK:", run["summary"])
+          PY
+          runtime-verify run pipeline.candidate.json || test $? -eq 1
+          if runtime-verify diff out/baseline/run.json out/candidate/run.json; then
+            echo "expected the candidate to contain a regression" >&2
+            exit 1
+          fi
+
+      - name: Diagnose subcommand smoke check
+        run: runtime-verify diagnose examples/out/baseline/mixin_injection_failure/boot.log

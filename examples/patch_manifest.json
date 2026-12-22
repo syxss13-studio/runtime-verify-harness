@@ -1,0 +1,14 @@
+{
+  "description": "Patch manifest for the mock runtime example. Change 'inject' to simulate a faulty patch.",
+  "sources": [
+    "src/main/java/studio/example/sync/StateSyncHandler.java",
+    "src/main/java/studio/example/sync/SyncPatchMod.java",
+    "src/main/resources/sync_patch.mixins.json"
+  ],
+  "mods": [
+    "sync_patch",
+    "library_dep"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none"
+}
