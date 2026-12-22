@@ -145,16 +145,16 @@ def run_streamed(
         nonlocal trigger, trigger_at
         idx = len(result.lines)
         result.lines.append(line)
-        if on_line is None or trigger is not None:
+        if on_line is None or trigger == "fatal":
             return
         verdict = on_line(idx, line)
-        if verdict in ("fatal", "ready"):
+        if verdict == "fatal" or (verdict == "ready" and trigger is None):
             trigger = verdict
             if verdict == "fatal":
                 result.fatal_line = idx
             else:
                 result.ready_line = idx
-            trigger_at = time.monotonic() + post_trigger_seconds
+            trigger_at = time.monotonic() + (0 if verdict == "fatal" else post_trigger_seconds)
 
     timed_out = False
     while True:
@@ -222,7 +222,11 @@ def run_streamed(
         except queue.Empty:
             break
         if item is not None:
-            result.lines.append(item)
+            handle(item)
+
+    # Fatal output during shutdown still invalidates an observed ready marker.
+    if result.fatal_line is not None:
+        result.outcome = "fatal"
 
     result.exit_code = proc.poll()
     result.duration_seconds = round(time.monotonic() - started, 3)

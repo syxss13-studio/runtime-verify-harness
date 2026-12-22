@@ -61,6 +61,16 @@ def get_path(data: Any, path: str) -> Any:
     return cur
 
 
+def _json_equal(left: Any, right: Any) -> bool:
+    if isinstance(left, bool) != isinstance(right, bool):
+        return False
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_json_equal(v, right[k]) for k, v in left.items())
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(_json_equal(a, b) for a, b in zip(left, right))
+    return left == right
+
+
 def _show(value: Any) -> Any:
     return "<missing>" if value is _MISSING else value
 
@@ -104,21 +114,18 @@ def _paths_under(flat: dict[str, Any], prefixes: list[str] | None) -> list[str]:
 def json_diff(left: Any, right: Any, paths: list[str] | None = None) -> list[dict[str, Any]]:
     """Return leaf-level differences between two JSON documents, in left-then-right order."""
     lf, rf = flatten(left), flatten(right)
-    order: list[str] = []
-    for key in _paths_under(lf, paths) + _paths_under(rf, paths):
-        if key not in order:
-            order.append(key)
+    order = dict.fromkeys(_paths_under(lf, paths) + _paths_under(rf, paths))
     if paths:
         # Include explicitly requested paths even when both sides lack them as leaves.
         for p in paths:
             if not any(k == p or k.startswith(p + ".") or k.startswith(p + "[") for k in order):
-                order.append(p)
+                order[p] = None
     diffs = []
     for key in order:
         lv, rv = lf.get(key, _MISSING), rf.get(key, _MISSING)
         if lv is _MISSING and rv is _MISSING and paths and key in paths:
             lv, rv = get_path(left, key), get_path(right, key)
-        if lv != rv or (lv is _MISSING) != (rv is _MISSING):
+        if not _json_equal(lv, rv) or (lv is _MISSING and paths and key in paths):
             diffs.append({"path": key, "left": _show(lv), "right": _show(rv)})
     return diffs
 
@@ -180,8 +187,8 @@ def evaluate(
             stream = spec.get("stream", "boot")
             lines = logs.get(stream)
             if lines is None:
-                # Fall back to all logs concatenated in stage order.
-                lines = [ln for src in logs.values() for ln in src]
+                results.append(InvariantResult(inv.name, kind, "fail", f"log stream {stream!r} did not run"))
+                continue
             patterns: list[re.Pattern[str]] = spec["_patterns"]
             pos = 0
             matched: list[int] = []
@@ -228,7 +235,7 @@ def evaluate(
             diffs = []
             for path, expected in spec["expected"].items():
                 actual = get_path(data, path)
-                if actual != expected or (actual is _MISSING):
+                if not _json_equal(actual, expected) or (actual is _MISSING):
                     diffs.append({"path": path, "expected": expected, "actual": _show(actual)})
             res = InvariantResult(
                 inv.name,
@@ -249,16 +256,20 @@ def evaluate(
             paths = spec.get("paths")
             diffs = json_diff(server, client, paths)
             diffs = [{"path": d["path"], "server": d["left"], "client": d["right"]} for d in diffs]
+            tick, history_error = _first_divergent_tick(server, client, spec.get("tick_paths"))
+            detail = f"{len(diffs)} diverging field(s)" if diffs else "selected snapshot fields agree"
+            if history_error:
+                detail += f"; {history_error}"
+            if tick is not None:
+                detail += f"; first history divergence at tick {tick}"
             res = InvariantResult(
-                inv.name,
-                kind,
-                "fail" if diffs else "pass",
-                f"{len(diffs)} diverging field(s) between server and client snapshots" if diffs else "server and client snapshots agree",
-                diffs=diffs,
+                inv.name, kind, "fail" if diffs or history_error or tick is not None else "pass",
+                detail, diffs=diffs,
             )
-            if diffs:
-                fd: dict[str, Any] = {"invariant": inv.name, "path": diffs[0]["path"]}
-                tick = _first_divergent_tick(server, client, spec.get("tick_paths"))
+            if diffs or tick is not None:
+                fd: dict[str, Any] = {"invariant": inv.name}
+                if diffs:
+                    fd["path"] = diffs[0]["path"]
                 if tick is not None:
                     fd["tick"] = tick
                 res.first_divergence = fd
@@ -268,25 +279,33 @@ def evaluate(
     return results
 
 
-def _first_divergent_tick(server: Any, client: Any, tick_paths: list[str] | None) -> int | None:
-    """If snapshots carry per-tick history, return the earliest tick where they differ.
-
-    ``tick_paths`` names arrays of per-tick records; each record must contain a
-    ``tick`` field. When omitted, top-level ``ticks`` arrays are used if present.
-    """
-    candidates = tick_paths or ["ticks"]
+def _first_divergent_tick(
+    server: Any, client: Any, tick_paths: list[str] | None
+) -> tuple[int | None, str | None]:
+    """Compare complete integer-keyed histories, including transient divergence."""
+    candidates = ["ticks"] if tick_paths is None else tick_paths
     best: int | None = None
-    for p in candidates:
-        s_hist, c_hist = get_path(server, p), get_path(client, p)
-        if not isinstance(s_hist, list) or not isinstance(c_hist, list):
+
+    def index(records: Any) -> dict[int, Any] | None:
+        if not isinstance(records, list):
+            return None
+        by_tick = {}
+        for record in records:
+            tick = record.get("tick") if isinstance(record, dict) else None
+            if type(tick) is not int or tick in by_tick:
+                return None
+            by_tick[tick] = record
+        return by_tick
+
+    for path in candidates:
+        left, right = get_path(server, path), get_path(client, path)
+        if tick_paths is None and left is _MISSING and right is _MISSING:
             continue
-        s_by = {r.get("tick"): r for r in s_hist if isinstance(r, dict) and "tick" in r}
-        c_by = {r.get("tick"): r for r in c_hist if isinstance(r, dict) and "tick" in r}
-        for tick in sorted(set(s_by) | set(c_by), key=lambda t: (isinstance(t, str), t)):
-            a = {k: v for k, v in s_by.get(tick, {}).items() if k != "tick"} if tick in s_by else _MISSING
-            b = {k: v for k, v in c_by.get(tick, {}).items() if k != "tick"} if tick in c_by else _MISSING
-            if a is _MISSING or b is _MISSING or a != b:
-                if isinstance(tick, int) and (best is None or tick < best):
-                    best = tick
+        s_by, c_by = index(left), index(right)
+        if not s_by or not c_by:
+            return best, f"history {path!r} must contain non-empty arrays with unique integer ticks"
+        for tick in sorted(s_by.keys() | c_by.keys()):
+            if not _json_equal(s_by.get(tick, _MISSING), c_by.get(tick, _MISSING)):
+                best = tick if best is None else min(best, tick)
                 break
-    return best
+    return best, None

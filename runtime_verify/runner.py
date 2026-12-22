@@ -169,9 +169,14 @@ def run_headless_boot(
         outcome.reason = "timeout_before_ready"
         outcome.details["timeout_seconds"] = cfg.timeout_seconds
     elif proc.outcome == "ready":
-        outcome.result = "pass"
         outcome.details["ready_line"] = (proc.ready_line or 0) + 1
         outcome.details["ready_text"] = proc.lines[proc.ready_line].strip() if proc.ready_line is not None else None
+        if proc.shutdown == "sigkill" or (cfg.stop_input is not None and proc.shutdown == "sigterm"):
+            outcome.reason = "shutdown_incomplete"
+        elif proc.exit_code != 0 and not (cfg.stop_input is None and proc.shutdown == "sigterm"):
+            outcome.reason = "nonzero_exit_after_ready"
+        else:
+            outcome.result = "pass"
     else:
         # Process ended on its own without a ready marker and without a fatal pattern.
         outcome.reason = "exited_before_ready"
