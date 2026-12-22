@@ -9,6 +9,11 @@ engineering note
 the failure categories follow
 [Debugging Indirect Failures in Cross-Version Game-Mod Migrations](https://syxss13.com/engineering/mixin-ordering-migrations).
 
+Evaluation protocol: [BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md) describes a
+proposed protocol for evaluating autonomous multi-step debugging on game-runtime
+backends (task classes, gate sequence, metric definitions). It reports no model
+results; its only measured numbers come from the bundled mock-runtime example.
+
 ## The problem
 
 In mod backends, the obvious success signals are weak. A patch can compile and
