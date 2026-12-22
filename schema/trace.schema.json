@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/syxss13-studio/runtime-verify-harness/schema/trace.schema.json",
+  "title": "runtime-verify scenario trace",
+  "description": "One trace.json written per scenario by `runtime-verify run` (schema_version 1.0). Unknown extra fields are allowed so the format can grow without breaking consumers.",
+  "type": "object",
+  "required": ["schema_version", "scenario", "stages", "failed_stage", "diagnostics", "invariants", "verdict"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "tool": {
+      "type": "object",
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "pipeline": { "type": ["string", "null"] },
+    "scenario": { "type": "string" },
+    "patch": { "type": ["string", "null"] },
+    "commit": { "type": ["string", "null"] },
+    "environment": { "type": "object" },
+    "clean_state_removed": { "type": "array", "items": { "type": "string" } },
+    "stages": {
+      "type": "object",
+      "propertyNames": { "enum": ["build", "boot", "assertions"] },
+      "additionalProperties": { "$ref": "#/$defs/stage" }
+    },
+    "failed_stage": { "enum": ["build", "boot", "assertions", null] },
+    "first_divergence": {
+      "type": ["object", "null"],
+      "properties": {
+        "invariant": { "type": "string" },
+        "path": { "type": "string" },
+        "tick": { "type": ["integer", "null"] }
+      }
+    },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+    "diagnostic_summary": { "type": "object", "additionalProperties": { "type": "integer" } },
+    "invariants": { "type": "array", "items": { "$ref": "#/$defs/invariant" } },
+    "evidence": { "type": "object" },
+    "regressions": { "type": "array" },
+    "repeats": {
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer", "minimum": 1 },
+        "verdicts": { "type": "array", "items": { "enum": ["pass", "fail"] } }
+      }
+    },
+    "flaky": { "type": "boolean" },
+    "verdict": { "enum": ["pass", "fail", "flaky"] }
+  },
+  "$defs": {
+    "stage": {
+      "type": "object",
+      "required": ["result"],
+      "properties": {
+        "result": { "enum": ["pass", "fail", "skipped"] },
+        "reason": { "type": "string" },
+        "duration_seconds": { "type": "number" },
+        "exit_code": { "type": ["integer", "null"] },
+        "command": { "type": "string" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["category", "message"],
+      "properties": {
+        "category": { "type": "string" },
+        "severity": { "type": "string" },
+        "message": { "type": "string" },
+        "source": { "type": "string" },
+        "file": { "type": ["string", "null"] },
+        "line": { "type": ["integer", "null"] },
+        "exception": { "type": ["string", "null"] },
+        "caused_by": { "type": "array" },
+        "tick": { "type": ["integer", "null"] },
+        "stack": { "type": "array" },
+        "context": { "type": "array" }
+      }
+    },
+    "invariant": {
+      "type": "object",
+      "required": ["name", "type", "result"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "enum": ["log_contains", "log_absent", "log_count", "log_order", "exit_code", "state_equals", "state_sync"] },
+        "result": { "enum": ["pass", "fail"] },
+        "detail": { "type": "string" },
+        "diffs": { "type": "array" }
+      }
+    }
+  }
+}
