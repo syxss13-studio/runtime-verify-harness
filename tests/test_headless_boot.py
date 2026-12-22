@@ -96,9 +96,37 @@ class HeadlessBootTests(unittest.TestCase):
 
     def test_unresponsive_process_is_killed_after_grace(self):
         outcome, proc = self._boot(IGNORES_STOP, shutdown_grace_seconds=0.5)
-        self.assertEqual(outcome.result, "pass")
+        self.assertEqual(outcome.result, "fail")
+        self.assertEqual(outcome.reason, "shutdown_incomplete")
         self.assertIn(outcome.details["shutdown"], ("sigterm", "sigkill"))
         self.assertIsNotNone(proc.exit_code)
+
+    def test_ready_then_nonzero_exit_fails(self):
+        outcome, _ = self._boot(
+            "print('Done (1.0s)!', flush=True)\nraise SystemExit(7)",
+            post_ready_seconds=1,
+        )
+        self.assertEqual(outcome.reason, "nonzero_exit_after_ready")
+
+    def test_fatal_during_ready_window_overrides_ready(self):
+        import re
+        outcome, _ = self._boot(
+            "print('Done (1.0s)!', flush=True)\nprint('fatal after ready', flush=True)",
+            post_ready_seconds=1,
+            fatal_patterns=[re.compile("fatal after ready")],
+        )
+        self.assertEqual(outcome.reason, "fatal_pattern")
+        self.assertEqual(outcome.details["fatal_line"], 2)
+
+    def test_fatal_during_shutdown_overrides_ready_even_with_exit_zero(self):
+        import re
+        outcome, proc = self._boot(
+            "import sys\nprint('Done (1.0s)!', flush=True)\n"
+            "sys.stdin.readline()\nprint('fatal during shutdown', flush=True)",
+            fatal_patterns=[re.compile("fatal during shutdown")],
+        )
+        self.assertEqual(proc.exit_code, 0)
+        self.assertEqual(outcome.reason, "fatal_pattern")
 
     def test_custom_fatal_pattern(self):
         import re
