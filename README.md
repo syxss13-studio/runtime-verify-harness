@@ -1,5 +1,7 @@
 # runtime-verify-harness
 
+[![CI](https://github.com/syxss13-studio/runtime-verify-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/syxss13-studio/runtime-verify-harness/actions/workflows/ci.yml) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 Deterministic, staged verification for patches to JVM / Forge-mod-loader and Lua
 game-runtime backends, with structured regression traces.
 
@@ -210,6 +212,8 @@ Each scenario writes `<output_dir>/<scenario>/trace.json` plus captured
 }
 ```
 
+A JSON Schema for the scenario trace lives in [`schema/trace.schema.json`](schema/trace.schema.json); the test suite validates every trace the example pipelines write against it.
+
 (The snippet is abbreviated; real traces also include durations, exit codes and
 details.) `regressions` is an empty list in a single run because a single run
 has no baseline; the regression list is produced by `runtime-verify diff`.
@@ -240,6 +244,10 @@ regression/fix detection, including the bundled example pipelines.
 - Some timing-sensitive multiplayer behaviour needs repeated runs; use
   `repeat` to surface disagreement as `flaky`.
 - Invariants are only as good as the behaviours they describe.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
