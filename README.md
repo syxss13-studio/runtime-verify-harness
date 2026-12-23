@@ -50,13 +50,18 @@ flowchart LR
 ```
 
 Stages map to the note's vocabulary in the trace: `build_gate` → `build`,
-`headless_boot` → `boot`, `invariant_checks` → `assertions`.
+`static_check` → `static_check`, `headless_boot` → `boot`,
+`invariant_checks` → `assertions`.
 
 ## Features
 
 - **Build gate**: runs the build command, captures merged stdout/stderr, exit
   code and wall time, enforces a timeout, and can fail on output patterns
   (for example warnings treated as errors).
+- **Static check** (optional): runs a project-supplied static validator command
+  (such as a mixin/refmap checker, Gradle check task, or `luacheck`) after
+  `build_gate` and fails fast before `headless_boot` on nonzero exit, timeout,
+  spawn error, or `failure_patterns`.
 - **Headless boot**: launches the runtime, streams its log line by line, and
   decides by log conditions: a configurable *ready* marker means success; default
   fatal patterns (mixin application failures, linkage errors, mod loading
@@ -188,7 +193,7 @@ them.
 ## Trace format
 
 Each scenario writes `<output_dir>/<scenario>/trace.json` plus captured
-`build.log` / `boot.log`; each run writes `<output_dir>/run.json`.
+`build.log` / `static_check.log` / `boot.log`; each run writes `<output_dir>/run.json`.
 
 ```json
 {
@@ -239,7 +244,7 @@ regression/fix detection, including the bundled example pipelines.
   does not ship a game, a mod loader, or scenario drivers.
 - Diagnostic patterns target common JVM, mixin, mod-loader and Lua log formats.
   They are heuristics; unknown formats fall back to generic stage failure
-  categories (`boot_failure`, `build_error`, `invariant_violation`).
+  categories (`boot_failure`, `build_error`, `static_check_error`, `invariant_violation`).
 - Headless checks cannot cover rendering, input feel or client presentation.
 - Some timing-sensitive multiplayer behaviour needs repeated runs; use
   `repeat` to surface disagreement as `flaky`.

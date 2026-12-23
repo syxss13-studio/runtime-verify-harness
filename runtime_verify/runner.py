@@ -1,4 +1,4 @@
-"""Staged verification runner: build gate -> headless boot -> invariant checks."""
+"""Staged verification runner: build gate -> static check -> headless boot -> invariant checks."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from .config import (
     Invariant,
     PipelineConfig,
     ScenarioConfig,
+    StaticCheckConfig,
 )
 from .diagnostics import DEFAULT_FATAL_PATTERNS, Diagnostic, classify_lines, summarize
 from .invariants import InvariantResult, evaluate
@@ -92,18 +93,23 @@ def clean_paths(workdir: Path, paths: list[str]) -> list[str]:
     return removed
 
 
-def run_build_gate(
-    cfg: BuildGateConfig, *, cwd: Path, env: dict[str, str]
+def _run_command_stage(
+    stage_name: str,
+    cfg: BuildGateConfig | StaticCheckConfig,
+    *,
+    cwd: Path,
+    env: dict[str, str],
 ) -> tuple[StageOutcome, ProcessResult]:
+    resolved_cmd = resolve_command(cfg.command, cwd)
     proc = run_streamed(
-        resolve_command(cfg.command, cwd),
+        resolved_cmd,
         cwd=cwd,
         env=env,
         timeout_seconds=cfg.timeout_seconds,
         grace_seconds=5.0,
     )
-    outcome = StageOutcome("build_gate", "pass", proc.duration_seconds, proc.exit_code)
-    outcome.details["command"] = _display_command(resolve_command(cfg.command, cwd))
+    outcome = StageOutcome(stage_name, "pass", proc.duration_seconds, proc.exit_code)
+    outcome.details["command"] = _display_command(resolved_cmd)
     if proc.outcome == "spawn_error":
         outcome.result = "fail"
         outcome.reason = "spawn_error"
@@ -126,6 +132,18 @@ def run_build_gate(
                 break
     outcome.details["log_lines"] = len(proc.lines)
     return outcome, proc
+
+
+def run_build_gate(
+    cfg: BuildGateConfig, *, cwd: Path, env: dict[str, str]
+) -> tuple[StageOutcome, ProcessResult]:
+    return _run_command_stage("build_gate", cfg, cwd=cwd, env=env)
+
+
+def run_static_check(
+    cfg: StaticCheckConfig, *, cwd: Path, env: dict[str, str]
+) -> tuple[StageOutcome, ProcessResult]:
+    return _run_command_stage("static_check", cfg, cwd=cwd, env=env)
 
 
 def run_headless_boot(
@@ -229,6 +247,26 @@ def run_scenario(
                 ]
             if outcome.result == "fail":
                 diagnostics += diags
+        elif stage_name == "static_check":
+            env = _base_env({"RV_STAGE": "static_check"}, scenario.env, cfg.env)
+            outcome, proc = run_static_check(cfg, cwd=workdir, env=env)
+            logs["static_check"] = proc.lines
+            exit_codes["static_check"] = proc.exit_code
+            (scenario_dir / "static_check.log").write_text("\n".join(proc.lines) + "\n", encoding="utf-8")
+            diags = classify_lines(proc.lines, "static_check")
+            if outcome.result == "fail" and not diags:
+                diags = [
+                    Diagnostic(
+                        category="static_check_error",
+                        severity="error",
+                        message=f"static check failed: {outcome.reason}",
+                        line_number=len(proc.lines),
+                        source="static_check",
+                        context=_tail(proc.lines, 15),
+                    )
+                ]
+            if outcome.result == "fail":
+                diagnostics += diags
         elif stage_name == "headless_boot":
             env = _base_env({"RV_STAGE": "boot"}, scenario.env, cfg.env)
             outcome, proc = run_headless_boot(cfg, cwd=workdir, env=env)
@@ -307,6 +345,8 @@ def run_scenario(
     if verdict == "fail":
         if failed_stage == "build":
             evidence["log_excerpt"] = _tail(logs.get("build", []), 30)
+        elif failed_stage == "static_check":
+            evidence["log_excerpt"] = _tail(logs.get("static_check", []), 30)
         elif failed_stage == "boot":
             boot_outcome = stages["boot"]
             fatal_line = boot_outcome.details.get("fatal_line")
@@ -314,7 +354,9 @@ def run_scenario(
                 logs.get("boot", []), (fatal_line - 1) if fatal_line else None
             )
         else:
-            evidence["log_excerpt"] = _tail(logs.get("boot", logs.get("build", [])), 20)
+            evidence["log_excerpt"] = _tail(
+                logs.get("boot", logs.get("static_check", logs.get("build", []))), 20
+            )
         if diagnostics and diagnostics[0].stack:
             evidence["stack"] = diagnostics[0].stack
         if state_diffs:

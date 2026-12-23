@@ -19,10 +19,10 @@
     "clean_state_removed": { "type": "array", "items": { "type": "string" } },
     "stages": {
       "type": "object",
-      "propertyNames": { "enum": ["build", "boot", "assertions"] },
+      "propertyNames": { "enum": ["build", "static_check", "boot", "assertions"] },
       "additionalProperties": { "$ref": "#/$defs/stage" }
     },
-    "failed_stage": { "enum": ["build", "boot", "assertions", null] },
+    "failed_stage": { "enum": ["build", "static_check", "boot", "assertions", null] },
     "first_divergence": {
       "type": ["object", "null"],
       "properties": {

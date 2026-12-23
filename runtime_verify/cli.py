@@ -21,7 +21,7 @@ EXIT_USAGE = 2
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="runtime-verify",
-        description="Deterministic staged verification (build gate, headless boot, invariant checks) "
+        description="Deterministic staged verification (build gate, static check, headless boot, invariant checks) "
         "for JVM/Lua game-runtime patches, with structured regression traces.",
     )
     parser.add_argument("--version", action="version", version=f"runtime-verify {__version__}")

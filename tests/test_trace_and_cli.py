@@ -38,17 +38,33 @@ class ExamplePipelineTests(unittest.TestCase):
     def test_clean_scenario_passes_all_stages(self):
         rec = self.by_name["clean_boot"]
         self.assertEqual(rec["verdict"], "pass")
-        self.assertEqual({k: v["result"] for k, v in rec["stages"].items()}, {"build": "pass", "boot": "pass", "assertions": "pass"})
+        self.assertEqual(
+            {k: v["result"] for k, v in rec["stages"].items()},
+            {"build": "pass", "static_check": "pass", "boot": "pass", "assertions": "pass"},
+        )
         self.assertEqual(rec["stages"]["boot"]["shutdown"], "stop_input")
         self.assertEqual(rec["diagnostics"], [])
 
     def test_build_failure_skips_later_stages(self):
         rec = self.by_name["build_error"]
         self.assertEqual(rec["failed_stage"], "build")
+        self.assertEqual(rec["stages"]["static_check"]["result"], "skipped")
         self.assertEqual(rec["stages"]["boot"]["result"], "skipped")
         self.assertEqual(rec["stages"]["assertions"]["result"], "skipped")
         self.assertIn("build_error", rec["diagnostic_summary"])
         self.assertTrue(any(d["file"] and d["file"].endswith("StateSyncHandler.java") for d in rec["diagnostics"]))
+
+    def test_static_check_failure_skips_boot_and_assertions(self):
+        rec = self.by_name["static_check_error"]
+        self.assertEqual(rec["failed_stage"], "static_check")
+        self.assertEqual(rec["stages"]["build"]["result"], "pass")
+        self.assertEqual(rec["stages"]["static_check"]["result"], "fail")
+        self.assertEqual(rec["stages"]["boot"]["result"], "skipped")
+        self.assertEqual(rec["stages"]["boot"]["reason"], "previous_stage_failed")
+        self.assertEqual(rec["stages"]["assertions"]["result"], "skipped")
+        self.assertEqual(rec["stages"]["assertions"]["reason"], "previous_stage_failed")
+        self.assertIn("static_check_error", rec["diagnostic_summary"])
+        self.assertTrue(rec["evidence"]["log_excerpt"])
 
     def test_mixin_failure_is_classified(self):
         rec = self.by_name["mixin_injection_failure"]
@@ -91,6 +107,7 @@ class ExamplePipelineTests(unittest.TestCase):
     def test_trace_files_written(self):
         self.assertTrue((self.out / "baseline" / "run.json").is_file())
         self.assertTrue((self.out / "baseline" / "clean_boot" / "trace.json").is_file())
+        self.assertTrue((self.out / "baseline" / "clean_boot" / "static_check.log").is_file())
         self.assertTrue((self.out / "baseline" / "clean_boot" / "boot.log").is_file())
 
     def test_verdicts_are_repeatable(self):
@@ -175,7 +192,7 @@ class DiffUnitTests(unittest.TestCase):
 class ConfigAndCliTests(unittest.TestCase):
     def test_example_config_loads(self):
         cfg = load_pipeline(EXAMPLES / "pipeline.json")
-        self.assertEqual(len(cfg.scenarios), 7)
+        self.assertEqual(len(cfg.scenarios), 8)
         self.assertEqual(cfg.scenarios[0].name, "clean_boot")
 
     def test_boot_requires_ready_pattern(self):

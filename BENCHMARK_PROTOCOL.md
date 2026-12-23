@@ -89,13 +89,12 @@ build -> static_check -> boot_smoke -> invariant_suite
 A later gate runs only if the earlier ones pass. The gate reached is recorded
 for every attempt.
 
-**Mapping to the current harness.** `runtime-verify-harness` today implements
-three stages: `build_gate` (trace key `build`), `headless_boot` (`boot`) and
-`invariant_checks` (`assertions`). `static_check` is part of the proposed
-protocol and is **not yet a separate stage** in the harness; until it is, static
-checks can only be approximated by build-stage failure patterns or by folding
-them into the build command. We state this so results are not read as if four
-separate gates had already run.
+**Mapping to the current harness.** `runtime-verify-harness` implements all
+four stages: `build_gate` (trace key `build`), `static_check`
+(`static_check`), `headless_boot` (`boot`) and `invariant_checks`
+(`assertions`). `static_check` is an optional command-based gate mirroring
+`build_gate`; projects supply their own static validator command (such as a
+mixin/refmap checker, Gradle check task, or `luacheck`).
 
 ### 2.3 Run procedure
 
@@ -205,103 +204,126 @@ Measured output (progress lines kept; long diagnostic lines shown as printed):
 $ python3 -m runtime_verify run pipeline.json
 scenario clean_boot
   [clean_boot] build: pass
+  [clean_boot] static_check: pass
   [clean_boot] boot: pass
   [clean_boot] assertions: pass
 scenario build_error
   [build_error] build: fail (nonzero_exit)
+scenario static_check_error
+  [static_check_error] build: pass
+  [static_check_error] static_check: fail (nonzero_exit)
 scenario mixin_injection_failure
   [mixin_injection_failure] build: pass
+  [mixin_injection_failure] static_check: pass
   [mixin_injection_failure] boot: fail (fatal_pattern)
 scenario loader_api_mismatch
   [loader_api_mismatch] build: pass
+  [loader_api_mismatch] static_check: pass
   [loader_api_mismatch] boot: fail (fatal_pattern)
 scenario lua_hook_error
   [lua_hook_error] build: pass
+  [lua_hook_error] static_check: pass
   [lua_hook_error] boot: fail (fatal_pattern)
 scenario state_desync
   [state_desync] build: pass
+  [state_desync] static_check: pass
   [state_desync] boot: pass
   [state_desync] assertions: fail (invariant_failed)
 scenario boot_hang
   [boot_hang] build: pass
+  [boot_hang] static_check: pass
   [boot_hang] boot: fail (timeout_before_ready)
 
-clean_boot                   PASS   build=pass  boot=pass  assertions=pass
-build_error                  FAIL   build=fail  boot=skipped  assertions=skipped
+clean_boot                   PASS   build=pass  static_check=pass  boot=pass  assertions=pass
+build_error                  FAIL   build=fail  static_check=skipped  boot=skipped  assertions=skipped
     - build_error (src/main/java/studio/example/sync/StateSyncHandler.java:48): src/main/java/studio/example/sync/StateSyncHandler.java:48: error: cannot find symbol
     - build_error: FAILURE: Build failed with an exception.
-mixin_injection_failure      FAIL   build=pass  boot=fail  assertions=skipped
+static_check_error           FAIL   build=pass  static_check=fail  boot=skipped  assertions=skipped
+    - static_check_error: static check failed: nonzero_exit
+mixin_injection_failure      FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - mixin_injection_error (ServerTick.java:112): [main/ERROR]: Mixin apply for mod sync_patch failed sync_patch.mixins.json:ServerTickMixin from mod sync_patch -> org.spongepowered.asm.mixi
-loader_api_mismatch          FAIL   build=pass  boot=fail  assertions=skipped
+loader_api_mismatch          FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - loader_error (SyncPatchMod.java:37): [modloading-worker/ERROR]: Failed to create mod instance. ModID: sync_patch
     - loader_api_mismatch (SyncPatchMod.java:37): java.lang.NoSuchMethodError: 'void studio.example.loader.ModBus.addListener(java.util.function.Consumer)'
-lua_hook_error               FAIL   build=pass  boot=fail  assertions=skipped
+lua_hook_error               FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - lua_runtime_error (scripts/sync_patch/hooks.lua:27): scripts/sync_patch/hooks.lua:27: attempt to call a nil value (method 'OnSave')
-state_desync                 FAIL   build=pass  boot=pass  assertions=fail
+state_desync                 FAIL   build=pass  static_check=pass  boot=pass  assertions=fail
     - invariant_violation: invariant 'no_sync_warning' (log_absent) failed: 1 forbidden match(es), first at boot:15: [Server thread/WARN]: sync check at tick 240: clie
     - state_desync: invariant 'client_server_state_equal' (state_sync) failed: 1 diverging field(s) between server and client snapshots
     first divergence: {"invariant": "client_server_state_equal", "path": "players.scripted_client.inventory.coins", "tick": 240}
-boot_hang                    FAIL   build=pass  boot=fail  assertions=skipped
+boot_hang                    FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - boot_failure: headless boot failed: timeout_before_ready
 
-verdict: fail  (passed 1, failed 6, flaky 0)
+verdict: fail  (passed 1, failed 7, flaky 0)
 traces written to: examples/out/baseline
 exit code: 1
 
 $ python3 -m runtime_verify run pipeline.candidate.json
 scenario clean_boot
   [clean_boot] build: pass
+  [clean_boot] static_check: pass
   [clean_boot] boot: pass
   [clean_boot] assertions: fail (invariant_failed)
 scenario build_error
   [build_error] build: fail (nonzero_exit)
+scenario static_check_error
+  [static_check_error] build: pass
+  [static_check_error] static_check: fail (nonzero_exit)
 scenario mixin_injection_failure
   [mixin_injection_failure] build: pass
+  [mixin_injection_failure] static_check: pass
   [mixin_injection_failure] boot: pass
   [mixin_injection_failure] assertions: pass
 scenario loader_api_mismatch
   [loader_api_mismatch] build: pass
+  [loader_api_mismatch] static_check: pass
   [loader_api_mismatch] boot: fail (fatal_pattern)
 scenario lua_hook_error
   [lua_hook_error] build: pass
+  [lua_hook_error] static_check: pass
   [lua_hook_error] boot: fail (fatal_pattern)
 scenario state_desync
   [state_desync] build: pass
+  [state_desync] static_check: pass
   [state_desync] boot: pass
   [state_desync] assertions: fail (invariant_failed)
 scenario boot_hang
   [boot_hang] build: pass
+  [boot_hang] static_check: pass
   [boot_hang] boot: fail (timeout_before_ready)
 scenario sync_regression
   [sync_regression] build: pass
+  [sync_regression] static_check: pass
   [sync_regression] boot: pass
   [sync_regression] assertions: fail (invariant_failed)
 
-clean_boot                   FAIL   build=pass  boot=pass  assertions=fail
+clean_boot                   FAIL   build=pass  static_check=pass  boot=pass  assertions=fail
     - invariant_violation: invariant 'no_sync_warning' (log_absent) failed: 1 forbidden match(es), first at boot:15: [Server thread/WARN]: sync check at tick 240: clie
     - state_desync: invariant 'client_server_state_equal' (state_sync) failed: 1 diverging field(s) between server and client snapshots
     first divergence: {"invariant": "client_server_state_equal", "path": "players.scripted_client.inventory.coins", "tick": 240}
-build_error                  FAIL   build=fail  boot=skipped  assertions=skipped
+build_error                  FAIL   build=fail  static_check=skipped  boot=skipped  assertions=skipped
     - build_error (src/main/java/studio/example/sync/StateSyncHandler.java:48): src/main/java/studio/example/sync/StateSyncHandler.java:48: error: cannot find symbol
     - build_error: FAILURE: Build failed with an exception.
-mixin_injection_failure      PASS   build=pass  boot=pass  assertions=pass
-loader_api_mismatch          FAIL   build=pass  boot=fail  assertions=skipped
+static_check_error           FAIL   build=pass  static_check=fail  boot=skipped  assertions=skipped
+    - static_check_error: static check failed: nonzero_exit
+mixin_injection_failure      PASS   build=pass  static_check=pass  boot=pass  assertions=pass
+loader_api_mismatch          FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - loader_error (SyncPatchMod.java:37): [modloading-worker/ERROR]: Failed to create mod instance. ModID: sync_patch
     - loader_api_mismatch (SyncPatchMod.java:37): java.lang.NoSuchMethodError: 'void studio.example.loader.ModBus.addListener(java.util.function.Consumer)'
-lua_hook_error               FAIL   build=pass  boot=fail  assertions=skipped
+lua_hook_error               FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - lua_runtime_error (scripts/sync_patch/hooks.lua:27): scripts/sync_patch/hooks.lua:27: attempt to call a nil value (method 'OnSave')
-state_desync                 FAIL   build=pass  boot=pass  assertions=fail
+state_desync                 FAIL   build=pass  static_check=pass  boot=pass  assertions=fail
     - invariant_violation: invariant 'no_sync_warning' (log_absent) failed: 1 forbidden match(es), first at boot:15: [Server thread/WARN]: sync check at tick 240: clie
     - state_desync: invariant 'client_server_state_equal' (state_sync) failed: 1 diverging field(s) between server and client snapshots
     first divergence: {"invariant": "client_server_state_equal", "path": "players.scripted_client.inventory.coins", "tick": 240}
-boot_hang                    FAIL   build=pass  boot=fail  assertions=skipped
+boot_hang                    FAIL   build=pass  static_check=pass  boot=fail  assertions=skipped
     - boot_failure: headless boot failed: timeout_before_ready
-sync_regression              FAIL   build=pass  boot=pass  assertions=fail
+sync_regression              FAIL   build=pass  static_check=pass  boot=pass  assertions=fail
     - invariant_violation: invariant 'no_sync_warning' (log_absent) failed: 1 forbidden match(es), first at boot:15: [Server thread/WARN]: sync check at tick 240: clie
     - state_desync: invariant 'client_server_state_equal' (state_sync) failed: 1 diverging field(s) between server and client snapshots
     first divergence: {"invariant": "client_server_state_equal", "path": "players.scripted_client.inventory.coins", "tick": 240}
 
-verdict: fail  (passed 1, failed 7, flaky 0)
+verdict: fail  (passed 1, failed 8, flaky 0)
 traces written to: examples/out/candidate
 exit code: 1
 
@@ -314,6 +336,7 @@ candidate: patch=candidate-fix-mixin-breaks-sync commit=bb9114a4e5b797b81236f1a7
       invariant no_sync_warning: pass -> fail
       invariant client_server_state_equal: pass -> fail
   build_error: fail -> fail  [still_failing]
+  static_check_error: fail -> fail  [still_failing]
   mixin_injection_failure: fail -> pass  [fixed]
       stage boot: fail -> pass
   loader_api_mismatch: fail -> fail  [still_failing]
@@ -336,10 +359,10 @@ exit code: 1
 
 Summary of what was measured:
 
-- Baseline run: 7 scenarios, 1 passed (`clean_boot`), 6 failed as injected. `build_error` stops at `build`; `mixin_injection_failure`, `loader_api_mismatch`, `lua_hook_error` and `boot_hang` stop at `boot`; `state_desync` boots but fails `assertions`, with first divergence at tick 240 on `players.scripted_client.inventory.coins`.
-- Candidate run: 8 scenarios, 1 passed. `mixin_injection_failure` now passes, but the previously passing `clean_boot` now fails the sync invariants.
+- Baseline run: 8 scenarios, 1 passed (`clean_boot`), 7 failed as injected. `build_error` stops at `build`; `static_check_error` stops at `static_check`; `mixin_injection_failure`, `loader_api_mismatch`, `lua_hook_error` and `boot_hang` stop at `boot`; `state_desync` boots but fails `assertions`, with first divergence at tick 240 on `players.scripted_client.inventory.coins`.
+- Candidate run: 9 scenarios, 1 passed. `mixin_injection_failure` now passes, but the previously passing `clean_boot` now fails the sync invariants.
 - Diff: reports `clean_boot` as regressed, `mixin_injection_failure` as fixed, and verdict `regressed`.
-- Unit test suite: 54 tests, all passing.
+- Unit test suite: 69 tests, all passing.
 
 This shows that the harness separates stage failures, classifies common
 failure types, and detects a fix that breaks a previously passing scenario. It
@@ -352,4 +375,5 @@ says nothing about the performance of any model.
 - Diagnostic categories are heuristic classifications of common log formats.
 - Results depend on the quality of tasks, invariants and ground-truth labels;
   these need review before any comparison is published.
-- `static_check` still has to be implemented as a separate harness stage.
+- `static_check` executes user-supplied external validators; the harness does not
+  bundle built-in mixin, mapping, or Lua static analyzers.
