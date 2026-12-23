@@ -1,0 +1,51 @@
+{
+  "description": "T3 baseline manifest: upstream hook config omits OnWorldSync binding, causing downstream Lua runtime error in hook_dispatcher.lua:58.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t3_log_root_cause",
+  "task_class": "T3",
+  "variant": "baseline",
+  "modified_files": [],
+  "sources": [
+    "scripts/sync_patch/bootstrap_registry.lua",
+    "scripts/core/hook_dispatcher.lua",
+    "config/sync_patch_hooks.json"
+  ],
+  "mods": [
+    "sync_patch",
+    "core_hooks"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "downstream_lua_hook_symptom": {
+      "root_cause": {
+        "upstream_warning": "[scripting/WARN]: Hook registry config/sync_patch_hooks.json omitted binding for 'OnWorldSync'",
+        "trigger_failure": true,
+        "symptom_category": "lua_runtime_error",
+        "symptom_file": "scripts/core/hook_dispatcher.lua",
+        "symptom_line": 58,
+        "symptom_message": "attempt to call a nil value (method 'OnWorldSync')",
+        "stack_frames": [
+          "scripts/core/hook_dispatcher.lua:58: in function 'DispatchWorldSync'",
+          "scripts/sync_patch/bootstrap_registry.lua:19: in function 'InitHookChain'",
+          "[C]: in function 'xpcall'"
+        ]
+      }
+    },
+    "core_hook_dispatch_regression": {
+      "extra_logs": [
+        "[scripting/INFO]: Core hook dispatch completed"
+      ],
+      "server_state_extra": {
+        "hooks": {
+          "core_dispatched": true
+        }
+      },
+      "client_state_extra": {
+        "hooks": {
+          "core_dispatched": true
+        }
+      }
+    }
+  }
+}

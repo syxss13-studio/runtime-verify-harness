@@ -1,0 +1,98 @@
+{
+  "name": "t3-log-root-cause-clean-fix-candidate",
+  "patch": "clean_fix_candidate",
+  "environment": {
+    "baseline_label": "mock_runtime_harness_baseline",
+    "task_id": "t3_log_root_cause",
+    "task_class": "T3",
+    "versions": "versions.lock",
+    "side": "dedicated_server",
+    "runtime": "mock"
+  },
+  "workdir": ".",
+  "output_dir": "out/clean_fix_candidate",
+  "clean_paths": [
+    "state"
+  ],
+  "stages": {
+    "build_gate": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "build",
+        "--manifest",
+        "manifests/clean_fix_candidate.json",
+        "--state-dir",
+        "state"
+      ],
+      "timeout_seconds": 60
+    },
+    "headless_boot": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "boot",
+        "--manifest",
+        "manifests/clean_fix_candidate.json",
+        "--state-dir",
+        "state"
+      ],
+      "ready_patterns": [
+        "Done \\(.*\\)! For help, type"
+      ],
+      "timeout_seconds": 20,
+      "stop_input": "stop\n",
+      "shutdown_grace_seconds": 5
+    },
+    "invariant_checks": {
+      "invariants": [
+        {
+          "name": "build_succeeded",
+          "type": "log_contains",
+          "pattern": "BUILD SUCCESSFUL"
+        },
+        {
+          "name": "core_hook_dispatch_logged",
+          "type": "log_contains",
+          "pattern": "Core hook dispatch completed"
+        },
+        {
+          "name": "core_hooks_dispatched",
+          "type": "state_equals",
+          "file": "state/server_state.json",
+          "expected": {
+            "hooks.core_dispatched": true
+          }
+        },
+        {
+          "name": "client_server_state_equal",
+          "type": "state_sync",
+          "server": "state/server_state.json",
+          "client": "state/client_state.json",
+          "paths": [
+            "players",
+            "world",
+            "hooks"
+          ],
+          "tick_paths": [
+            "ticks"
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "downstream_lua_hook_symptom",
+      "env": {
+        "MOCK_SCENARIO": "downstream_lua_hook_symptom"
+      }
+    },
+    {
+      "name": "core_hook_dispatch_regression",
+      "env": {
+        "MOCK_SCENARIO": "core_hook_dispatch_regression"
+      }
+    }
+  ]
+}

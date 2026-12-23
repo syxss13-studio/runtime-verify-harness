@@ -52,3 +52,48 @@ jobs:
 
       - name: Diagnose subcommand smoke check
         run: runtime-verify diagnose examples/out/baseline/mixin_injection_failure/boot.log
+
+      - name: Benchmark task bundles smoke check (T1-T4 mock runtime baseline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for task in t1_mixin_ordering t2_tick_phase_drift t3_log_root_cause t4_multifile_refactor; do
+            dir="benchmarks/tasks/${task}"
+            # Baseline and regressing candidate intentionally fail (exit 1);
+            # exit 2 would indicate a usage or config error.
+            runtime-verify run "${dir}/pipeline.json" || test $? -eq 1
+            runtime-verify run "${dir}/pipeline.regressing_candidate.json" || test $? -eq 1
+            runtime-verify run "${dir}/pipeline.clean_fix_candidate.json"
+            if runtime-verify diff "${dir}/out/baseline/run.json" "${dir}/out/regressing_candidate/run.json"; then
+              echo "expected ${task} regressing_candidate to contain a regression" >&2
+              exit 1
+            fi
+            runtime-verify diff "${dir}/out/baseline/run.json" "${dir}/out/clean_fix_candidate/run.json"
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          suite = json.loads(Path("benchmarks/suite.json").read_text(encoding="utf-8"))
+          assert suite["baseline_label"] == "mock_runtime_harness_baseline"
+          assert [t["task_class"] for t in suite["tasks"]] == ["T1", "T2", "T3", "T4"]
+
+          t1 = json.loads(Path("benchmarks/tasks/t1_mixin_ordering/out/baseline/run.json").read_text(encoding="utf-8"))
+          t1_by = {r["scenario"]: r for r in t1["scenarios"]}
+          assert t1_by["mixin_target_renamed"]["diagnostics"][0]["category"] == "mixin_injection_error"
+          assert t1_by["mixin_priority_inversion"]["failed_stage"] == "assertions"
+
+          t2 = json.loads(Path("benchmarks/tasks/t2_tick_phase_drift/out/baseline/run.json").read_text(encoding="utf-8"))
+          t2_by = {r["scenario"]: r for r in t2["scenarios"]}
+          assert t2_by["tick_phase_pre_drift"]["first_divergence"]["tick"] == 180
+          assert t2_by["late_lua_hook_binding"]["first_divergence"]["tick"] == 120
+
+          t3 = json.loads(Path("benchmarks/tasks/t3_log_root_cause/out/baseline/run.json").read_text(encoding="utf-8"))
+          t3_by = {r["scenario"]: r for r in t3["scenarios"]}
+          assert t3_by["downstream_lua_hook_symptom"]["diagnostics"][0]["category"] == "lua_runtime_error"
+
+          t4 = json.loads(Path("benchmarks/tasks/t4_multifile_refactor/out/baseline/run.json").read_text(encoding="utf-8"))
+          t4_by = {r["scenario"]: r for r in t4["scenarios"]}
+          assert t4_by["inventory_channel_rename"]["diagnostics"][0]["category"] == "loader_api_mismatch"
+          print("benchmark task bundles OK (mock_runtime_harness_baseline): T1-T4")
+          PY

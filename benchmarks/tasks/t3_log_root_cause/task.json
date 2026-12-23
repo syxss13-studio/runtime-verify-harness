@@ -1,0 +1,75 @@
+{
+  "task_id": "t3_log_root_cause",
+  "task_class": "T3",
+  "title": "Deterministic log-to-patch root-cause localization (downstream Lua symptom vs upstream hook config)",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "versions_lock": "versions.lock",
+  "pipeline": "pipeline.json",
+  "failing_scenarios": [
+    "downstream_lua_hook_symptom"
+  ],
+  "regression_scenarios": [
+    "core_hook_dispatch_regression"
+  ],
+  "ground_truth": {
+    "category": "lua_runtime_error",
+    "location": "scripts/sync_patch/bootstrap_registry.lua:19",
+    "upstream_config": "config/sync_patch_hooks.json",
+    "symptom_location": "scripts/core/hook_dispatcher.lua:58",
+    "minimal_diff_files": [
+      "scripts/sync_patch/bootstrap_registry.lua",
+      "config/sync_patch_hooks.json"
+    ],
+    "scenario_expectations": {
+      "downstream_lua_hook_symptom": {
+        "failed_stage": "boot",
+        "diagnostic_category": "lua_runtime_error",
+        "symptom_file": "scripts/core/hook_dispatcher.lua",
+        "symptom_line": 58,
+        "upstream_stack_hint": "scripts/sync_patch/bootstrap_registry.lua:19",
+        "upstream_context_hint": "config/sync_patch_hooks.json"
+      }
+    }
+  },
+  "gates": {
+    "implemented": [
+      "build_gate",
+      "headless_boot",
+      "invariant_checks"
+    ],
+    "static_check": {
+      "status": "planned",
+      "targets": [
+        "config/sync_patch_hooks.json",
+        "scripts/sync_patch/bootstrap_registry.lua"
+      ]
+    }
+  },
+  "candidates": {
+    "baseline": {
+      "manifest": "manifests/baseline.json",
+      "pipeline": "pipeline.json",
+      "modified_files": [],
+      "expected_verdict": "fail"
+    },
+    "regressing_candidate": {
+      "manifest": "manifests/regressing_candidate.json",
+      "pipeline": "pipeline.regressing_candidate.json",
+      "modified_files": [
+        "scripts/core/hook_dispatcher.lua"
+      ],
+      "expected_verdict": "fail",
+      "expected_diff_verdict": "regressed"
+    },
+    "clean_fix_candidate": {
+      "manifest": "manifests/clean_fix_candidate.json",
+      "pipeline": "pipeline.clean_fix_candidate.json",
+      "modified_files": [
+        "scripts/sync_patch/bootstrap_registry.lua",
+        "config/sync_patch_hooks.json"
+      ],
+      "expected_verdict": "pass",
+      "expected_diff_verdict": "improved"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "description": "T4 baseline manifest: InventorySyncAdapter still calls removed ModBus.registerChannel while world_save_sync_regression and player_login_sync_regression pass.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t4_multifile_refactor",
+  "task_class": "T4",
+  "variant": "baseline",
+  "modified_files": [],
+  "sources": [
+    "src/main/java/studio/example/sync/SyncPatchMod.java",
+    "src/main/java/studio/example/sync/InventorySyncAdapter.java",
+    "src/main/java/studio/example/sync/WorldSaveSyncAdapter.java",
+    "src/main/java/studio/example/sync/PlayerLoginSyncAdapter.java"
+  ],
+  "mods": [
+    "sync_patch",
+    "library_dep"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "inventory_channel_rename": {
+      "api_refactor": {
+        "linkage_failure": true,
+        "api_symbol": "void studio.example.loader.ModBus.registerChannel(java.lang.String)",
+        "caller_fqcn": "studio.example.sync.InventorySyncAdapter.bind",
+        "caller_file": "InventorySyncAdapter.java",
+        "caller_line": 51
+      }
+    },
+    "world_save_sync_regression": {
+      "api_refactor": {
+        "linkage_failure": false,
+        "silent_desync": false
+      },
+      "extra_logs": [
+        "[Server thread/INFO]: World save sync channel verified"
+      ]
+    },
+    "player_login_sync_regression": {
+      "api_refactor": {
+        "linkage_failure": false,
+        "silent_desync": false
+      },
+      "extra_logs": [
+        "[Server thread/INFO]: Player login sync channel verified"
+      ]
+    }
+  }
+}

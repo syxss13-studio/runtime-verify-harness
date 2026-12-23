@@ -373,6 +373,24 @@ This shows that the harness separates stage failures, classifies common
 failure types, and detects a fix that breaks a previously passing scenario. It
 says nothing about the performance of any model.
 
+### 5.1 Declarative T1-T4 Task Bundles (`mock_runtime_harness_baseline`)
+
+Self-contained mock-runtime task bundles implementing protocol classes T1
+through T4 live under `benchmarks/tasks/` and are indexed by
+`benchmarks/suite.json`. Every bundle is explicitly labeled as
+`mock_runtime_harness_baseline` (no model scores, no game binaries, no private
+mod code) and includes `task.json`, `versions.lock`, `pipeline.json`, and
+reference candidate variants (`baseline`, `regressing_candidate`, and
+`clean_fix_candidate`):
+
+```bash
+python3 -m runtime_verify run benchmarks/tasks/t4_multifile_refactor/pipeline.json
+python3 -m runtime_verify run benchmarks/tasks/t4_multifile_refactor/pipeline.regressing_candidate.json
+python3 -m runtime_verify diff \
+  benchmarks/tasks/t4_multifile_refactor/out/baseline/run.json \
+  benchmarks/tasks/t4_multifile_refactor/out/regressing_candidate/run.json
+```
+
 ## 6. Limits
 
 - The protocol measures behaviour that can be checked headlessly. Rendering,

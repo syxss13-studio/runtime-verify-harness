@@ -1,0 +1,55 @@
+{
+  "description": "T3 clean-fix candidate: restores OnWorldSync hook binding in bootstrap_registry.lua and config/sync_patch_hooks.json.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t3_log_root_cause",
+  "task_class": "T3",
+  "variant": "clean_fix_candidate",
+  "modified_files": [
+    "scripts/sync_patch/bootstrap_registry.lua",
+    "config/sync_patch_hooks.json"
+  ],
+  "sources": [
+    "scripts/sync_patch/bootstrap_registry.lua",
+    "scripts/core/hook_dispatcher.lua",
+    "config/sync_patch_hooks.json"
+  ],
+  "mods": [
+    "sync_patch",
+    "core_hooks"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "downstream_lua_hook_symptom": {
+      "extra_logs": [
+        "[scripting/INFO]: Bound hook 'OnWorldSync' from config/sync_patch_hooks.json",
+        "[scripting/INFO]: Core hook dispatch completed"
+      ],
+      "server_state_extra": {
+        "hooks": {
+          "core_dispatched": true
+        }
+      },
+      "client_state_extra": {
+        "hooks": {
+          "core_dispatched": true
+        }
+      }
+    },
+    "core_hook_dispatch_regression": {
+      "extra_logs": [
+        "[scripting/INFO]: Core hook dispatch completed"
+      ],
+      "server_state_extra": {
+        "hooks": {
+          "core_dispatched": true
+        }
+      },
+      "client_state_extra": {
+        "hooks": {
+          "core_dispatched": true
+        }
+      }
+    }
+  }
+}

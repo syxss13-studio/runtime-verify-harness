@@ -1,0 +1,50 @@
+{
+  "description": "T4 regressing candidate: partial API rename updates SyncPatchMod and InventorySyncAdapter (fixing inventory_channel_rename) but misses WorldSaveSyncAdapter, causing a silent desync regression in world_save_sync_regression.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t4_multifile_refactor",
+  "task_class": "T4",
+  "variant": "regressing_candidate",
+  "modified_files": [
+    "src/main/java/studio/example/sync/SyncPatchMod.java",
+    "src/main/java/studio/example/sync/InventorySyncAdapter.java"
+  ],
+  "sources": [
+    "src/main/java/studio/example/sync/SyncPatchMod.java",
+    "src/main/java/studio/example/sync/InventorySyncAdapter.java",
+    "src/main/java/studio/example/sync/WorldSaveSyncAdapter.java",
+    "src/main/java/studio/example/sync/PlayerLoginSyncAdapter.java"
+  ],
+  "mods": [
+    "sync_patch",
+    "library_dep"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "inventory_channel_rename": {
+      "api_refactor": {
+        "linkage_failure": false,
+        "silent_desync": false
+      },
+      "extra_logs": [
+        "[Server thread/INFO]: Inventory sync channel bound via ModBus.bindSyncChannel"
+      ]
+    },
+    "world_save_sync_regression": {
+      "api_refactor": {
+        "linkage_failure": false,
+        "silent_desync": true,
+        "divergence_tick": 200
+      }
+    },
+    "player_login_sync_regression": {
+      "api_refactor": {
+        "linkage_failure": false,
+        "silent_desync": false
+      },
+      "extra_logs": [
+        "[Server thread/INFO]: Player login sync channel verified"
+      ]
+    }
+  }
+}

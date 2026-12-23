@@ -1,0 +1,44 @@
+{
+  "description": "T2 clean-fix candidate: registers TickSyncListener in POST tick with NORMAL priority and binds Lua hook at SERVER_STARTED.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t2_tick_phase_drift",
+  "task_class": "T2",
+  "variant": "clean_fix_candidate",
+  "modified_files": [
+    "src/main/java/studio/example/events/TickSyncListener.java",
+    "scripts/sync_patch/lifecycle_hooks.lua"
+  ],
+  "sources": [
+    "src/main/java/studio/example/events/TickSyncListener.java",
+    "scripts/sync_patch/lifecycle_hooks.lua"
+  ],
+  "mods": [
+    "sync_patch",
+    "tick_events"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "tick_phase_pre_drift": {
+      "tick_phase": {
+        "tick_phase": "POST",
+        "listener_priority": "NORMAL",
+        "lua_hook_binding": "SERVER_STARTED"
+      }
+    },
+    "late_lua_hook_binding": {
+      "tick_phase": {
+        "tick_phase": "POST",
+        "listener_priority": "NORMAL",
+        "lua_hook_binding": "SERVER_STARTED"
+      }
+    },
+    "singleplayer_baseline_sync": {
+      "tick_phase": {
+        "tick_phase": "POST",
+        "listener_priority": "NORMAL",
+        "lua_hook_binding": "SERVER_STARTED"
+      }
+    }
+  }
+}

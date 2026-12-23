@@ -1,0 +1,9 @@
+# Pinned environment lock for T1 (mock_runtime_harness_baseline).
+baseline_label = mock_runtime_harness_baseline
+task_id = t1_mixin_ordering
+runtime = mock_runtime
+runtime_version = 1.0.0
+loader = forge-mod-loader
+loader_version = 47.2.0
+mappings = official-1.20.1
+world_seed = 12345
