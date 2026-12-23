@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "name": "mock-runtime-harness-baseline",
+  "baseline_kind": "mock_runtime_harness_baseline",
+  "default_budget": 3,
+  "tasks": [
+    {
+      "id": "clean_boot_control",
+      "task_class": "T4",
+      "baseline_trace": "out/baseline/clean_boot/trace.json",
+      "target_scenarios": ["clean_boot"],
+      "d_min": {
+        "files": ["src/main/java/studio/example/sync/StateSyncHandler.java"],
+        "declared_dependencies": []
+      },
+      "samples": [
+        {
+          "id": "baseline_clean",
+          "trace": "out/baseline/clean_boot/trace.json",
+          "iterations": 1,
+          "final_diff_files": ["src/main/java/studio/example/sync/StateSyncHandler.java"]
+        },
+        {
+          "id": "candidate_desync",
+          "trace": "out/candidate/clean_boot/trace.json",
+          "iterations": 2,
+          "final_diff_files": ["src/main/java/studio/example/sync/StateSyncHandler.java"]
+        }
+      ]
+    },
+    {
+      "id": "mixin_injection_migration",
+      "task_class": "T1",
+      "baseline_trace": "out/baseline/run.json",
+      "target_scenarios": ["mixin_injection_failure"],
+      "regression_scenarios": ["clean_boot"],
+      "ground_truth": {
+        "category": "mixin_injection_error",
+        "location": "ServerTick.java"
+      },
+      "d_min": {
+        "files": ["src/main/resources/sync_patch.mixins.json"],
+        "declared_dependencies": ["ServerTick.java"]
+      },
+      "samples": [
+        {
+          "id": "baseline_unfixed",
+          "trace": "out/baseline/run.json",
+          "iterations": 3
+        },
+        {
+          "id": "candidate_fixes_mixin_regresses_sync",
+          "trace": "out/candidate/run.json",
+          "iterations": 2,
+          "final_diff_files": ["src/main/resources/sync_patch.mixins.json"]
+        }
+      ]
+    },
+    {
+      "id": "lua_hook_lifecycle",
+      "task_class": "T2",
+      "baseline_trace": "out/baseline/lua_hook_error/trace.json",
+      "target_scenarios": ["lua_hook_error"],
+      "ground_truth": {
+        "category": "lua_runtime_error",
+        "location": "scripts/sync_patch/hooks.lua"
+      },
+      "samples": [
+        {
+          "id": "baseline_unfixed",
+          "trace": "out/baseline/lua_hook_error/trace.json",
+          "iterations": 3
+        }
+      ]
+    },
+    {
+      "id": "build_symbol_localization",
+      "task_class": "T3",
+      "baseline_trace": "out/baseline/build_error/trace.json",
+      "target_scenarios": ["build_error"],
+      "ground_truth": {
+        "category": "build_error",
+        "location": "src/main/java/studio/example/sync/StateSyncHandler.java"
+      },
+      "samples": [
+        {
+          "id": "baseline_unfixed",
+          "trace": "out/baseline/build_error/trace.json",
+          "iterations": 3
+        }
+      ]
+    }
+  ]
+}
