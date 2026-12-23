@@ -103,6 +103,37 @@ class InvariantTests(unittest.TestCase):
         self.assertEqual(get_path({"a": [{"b": 2}]}, "a[0].b"), 2)
         self.assertEqual(json_diff({"a": 1}, {"a": 1}), [])
 
+    def test_matching_final_state_does_not_hide_transient_drift(self):
+        self._snapshot("s.json", {"total": 4, "ticks": [{"tick": 2, "total": 4}, {"tick": 3, "total": 4}]})
+        self._snapshot("c.json", {"total": 4, "ticks": [{"tick": 2, "total": 2}, {"tick": 3, "total": 4}]})
+        result, = self._eval([{"name": "sync", "type": "state_sync", "server": "s.json",
+                               "client": "c.json", "paths": ["total"], "tick_paths": ["ticks"]}])
+        self.assertEqual(result.result, "fail")
+        self.assertEqual(result.diffs, [])
+        self.assertEqual(result.first_divergence, {"invariant": "sync", "tick": 2})
+
+    def test_configured_history_must_exist_and_use_unique_integer_ticks(self):
+        for bad in (None, [], [{"tick": []}], [{"tick": 1}, {"tick": 1}], [{"tick": True}]):
+            with self.subTest(bad=bad):
+                state = {"total": 4}
+                if bad is not None:
+                    state["ticks"] = bad
+                self._snapshot("s.json", state)
+                self._snapshot("c.json", state)
+                result, = self._eval([{"name": "sync", "type": "state_sync", "server": "s.json",
+                                       "client": "c.json", "paths": ["total"], "tick_paths": ["ticks"]}])
+                self.assertEqual(result.result, "fail")
+                self.assertIn("unique integer ticks", result.detail)
+
+    def test_both_missing_fields_and_boolean_type_drift_fail(self):
+        self.assertEqual(len(json_diff({}, {}, ["score"])), 1)
+        self.assertEqual(len(json_diff({"score": True}, {"score": 1})), 1)
+
+    def test_missing_log_stream_does_not_fall_back_to_another_stage(self):
+        result, = self._eval([{"name": "boot_order", "type": "log_order",
+                               "patterns": ["load", "ready"]}], {"build": ["load", "ready"]})
+        self.assertEqual(result.result, "fail")
+
     def test_invalid_invariant_config_rejected(self):
         with self.assertRaises(ConfigError):
             _parse_invariants({"invariants": [{"name": "x", "type": "unknown"}]}, "t")

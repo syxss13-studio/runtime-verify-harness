@@ -183,6 +183,11 @@ What we could share with a research partner, and how:
 
 ## 5. Reference Harness Smoke Baseline (Mock Runtime)
 
+For a separate end-to-end executable check using real Node worker messages
+and synthetic data, run the [worker replay demo](README.md#reproduce-a-fix-that-opens-a-new-regression).
+Neither example is a model benchmark, a production game test, or evidence for
+any four-gate score.
+
 This section is a **harness self-check**, not a model evaluation. It uses the
 bundled example, whose `examples/mock_runtime.py` imitates the log and state
 signals of a modded dedicated server and injects faults explicitly. No model,

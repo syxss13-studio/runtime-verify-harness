@@ -28,6 +28,31 @@ noisy.
 explicit invariants, and writes one structured JSON trace per scenario. Two
 traces (or two runs) can be compared to list what regressed and what was fixed.
 
+## Reproduce a fix that opens a new regression
+
+A real Node.js worker replays synthetic inventory events. A periodic reconciliation
+makes the final totals match even when the client was wrong at tick 2. The harness
+checks the history, so a final-state-only check cannot hide the bug.
+
+```bash
+python tools/worker_replay_demo.py --output-dir replay-evidence
+```
+
+Run from the repository root after installing the package (`python -m pip install .`).
+Requires Python 3.10+ and Node.js 22+; CI uses Node 24.24.0. Use a fresh output
+directory. No API key, game server or third-party assets required.
+
+| Implementation | Retried event | Two legitimate events in one tick | vs. baseline |
+|---|---|---|---|
+| Baseline | Fails at tick 2 | Passes | Reference |
+| Tick-based quick fix | Passes | Fails at tick 2 | Regressed |
+| Event-ID fix | Passes | Passes | Improved |
+
+Each cell is checked over three runs (18 total). This validates the harness and
+fixture only: no game engine or model was evaluated. See the
+[Voyager research proposal](docs/voyager-proposal.md) and
+[benchmark protocol](BENCHMARK_PROTOCOL.md) for the proposed next experiment.
+
 ## Architecture
 
 ```mermaid
@@ -58,16 +83,22 @@ Stages map to the note's vocabulary in the trace: `build_gate` → `build`,
   code and wall time, enforces a timeout, and can fail on output patterns
   (for example warnings treated as errors).
 - **Headless boot**: launches the runtime, streams its log line by line, and
-  decides by log conditions: a configurable *ready* marker means success; default
+  decides by log conditions: a configurable *ready* marker is necessary but not sufficient; default
   fatal patterns (mixin application failures, linkage errors, mod loading
   failures, JVM fatal errors, Lua runtime errors) abort early instead of waiting
   for the timeout. On ready, the process is stopped through a configurable
   console command (default `stop`), falling back to SIGTERM and then SIGKILL for
-  the whole process group.
+  the process group on POSIX (only the direct child on Windows). Fatal logs
+  still fail the gate after readiness, including during shutdown. If console
+  shutdown is configured, forced termination or a nonzero exit fails the gate.
+  If explicitly disabled (`stop_input: null`), harness-initiated SIGTERM is
+  permitted, but SIGKILL and a natural nonzero exit are not.
 - **Invariant checks**: `log_contains`, `log_absent`, `log_count`,
   `log_order` (ordering invariants), `exit_code`, `state_equals` (JSON
   snapshot fields) and `state_sync` (server vs client snapshot diff, with the
-  first divergent tick when snapshots include per-tick history).
+  first divergent tick when snapshots include per-tick history). Selected tick
+  histories must have non-empty records with unique integer ticks; divergence
+  fails independently of final state. `log_order` checks its named stream only.
 - **Diagnostics**: classifies mixin injection errors, loader API mismatches
   (e.g. `NoSuchMethodError`), mod loading errors, JVM crashes, Lua runtime and
   hook errors, state desync markers and build errors, with source file/line
@@ -252,3 +283,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHA
 ## License
 
 MIT © 2026 Syxss13 Studio. See [LICENSE](LICENSE).
+
+
+## Trust boundary
+
+Run only configurations and child commands you trust, under a least-privilege
+account. The harness is not a sandbox: it executes configured commands, inherits
+the environment and writes traces that can include raw logs, commands and state.
+Review and redact artifacts before sharing. A trace's labels are not independent
+attestation. For repeats, the top-level stage logs describe the last attempt;
+individual verdicts and diagnostic excerpts are in the corresponding attempt traces.
