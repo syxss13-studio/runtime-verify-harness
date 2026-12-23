@@ -124,6 +124,7 @@ python3 -m runtime_verify diff examples/out/baseline/run.json examples/out/candi
 runtime-verify run CONFIG [-o OUTPUT_DIR] [-s SCENARIO] [--patch ID] [--commit SHA] [--json] [-q]
 runtime-verify diff BASELINE CANDIDATE [-o DIFF.json] [--json]
 runtime-verify diagnose LOGFILE
+runtime-verify score MANIFEST [-o SCORECARD.json] [--json] [--baseline-kind KIND]
 runtime-verify --version
 ```
 

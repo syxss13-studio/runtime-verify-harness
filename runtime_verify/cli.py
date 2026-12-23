@@ -11,6 +11,7 @@ from typing import Sequence
 from . import __version__
 from .config import ConfigError, load_pipeline
 from .runner import run_pipeline, write_json
+from .scoring import ScoringError, format_scorecard, score_manifest
 from .trace import TraceError, diff_runs, format_diff, load_trace_file
 
 EXIT_OK = 0
@@ -44,6 +45,15 @@ def _build_parser() -> argparse.ArgumentParser:
 
     diag = sub.add_parser("diagnose", help="classify failures in a captured log file")
     diag.add_argument("logfile", help="log file to classify ('-' for stdin)")
+
+    score = sub.add_parser("score", help="score multi-sample traces against an evaluation manifest")
+    score.add_argument("manifest", help="evaluation manifest (.json)")
+    score.add_argument("-o", "--output", help="write the scorecard to this JSON file")
+    score.add_argument("--json", action="store_true", help="print the scorecard as JSON")
+    score.add_argument(
+        "--baseline-kind",
+        help="override provenance baseline_kind (e.g. mock_runtime_harness_baseline)",
+    )
     return parser
 
 
@@ -125,6 +135,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return EXIT_USAGE
         diags = classify_lines(text.splitlines(), source=args.logfile)
         print(json.dumps({"diagnostics": [d.to_dict() for d in diags], "summary": summarize(diags)}, indent=2))
+        return EXIT_OK
+
+    if args.command == "score":
+        try:
+            scorecard = score_manifest(args.manifest, baseline_kind_override=args.baseline_kind)
+        except (ScoringError, TraceError, OSError) as exc:
+            print(f"runtime-verify: score error: {exc}", file=sys.stderr)
+            return EXIT_USAGE
+        if args.output:
+            try:
+                write_json(Path(args.output), scorecard)
+            except OSError as exc:
+                print(f"runtime-verify: score error: {exc}", file=sys.stderr)
+                return EXIT_USAGE
+        if args.json:
+            print(json.dumps(scorecard, indent=2, ensure_ascii=False))
+        else:
+            print(format_scorecard(scorecard))
         return EXIT_OK
 
     parser.error("unknown command")  # pragma: no cover
