@@ -26,9 +26,20 @@ CATEGORIES = (
     "jvm_crash",
     "lua_runtime_error",
     "state_desync",
+    "mixin_config_error",
+    "unresolved_mapping_target",
+    "missing_registration",
     "build_error",
     "out_of_memory",
     "runtime_exception",
+)
+
+_STATIC_CHECK_CATEGORIES = frozenset(
+    {
+        "mixin_config_error",
+        "unresolved_mapping_target",
+        "missing_registration",
+    }
 )
 
 
@@ -85,6 +96,17 @@ RULES: list[Rule] = [
     _r("state_desync", r"\bout[ -]of[ -]sync\b", re.I),
     _r("state_desync", r"\bstate mismatch\b", re.I),
     _r("state_desync", r"\bmismatched (?:state|checksum|hash)\b", re.I),
+    # --- Pre-boot static checks (mixin configs, mapping targets, registrations/resources) ---
+    _r("mixin_config_error", r"\bmixin config(?:uration)?\b.*\b(?:malformed|invalid|failed to parse|parse error|syntax error|corrupt)\b", flags=re.I),
+    _r("mixin_config_error", r"\b(?:malformed|invalid|corrupt|failed to parse|unable to parse|cannot parse)\b.*\bmixin config(?:uration)?\b", flags=re.I),
+    _r("mixin_config_error", r"\b(?:InvalidMixinConfig|MixinConfig)Exception\b|\bMixinConfigError\b"),
+    _r("unresolved_mapping_target", r"\b(?:unresolved|unmapped)\s+(?:(?:mapping|mixin|injection)\s+)?target\b", flags=re.I),
+    _r("unresolved_mapping_target", r"\b(?:could not|cannot|unable to|failed to)\s+resolve\s+(?:(?:mapping|mixin|injection)\s+)?target\b", flags=re.I),
+    _r("unresolved_mapping_target", r"\b(?:mapping|mixin|injection)\s+target\b.*\b(?:not found|does not exist|no longer exists|missing|unresolved)\b", flags=re.I),
+    _r("unresolved_mapping_target", r"\btarget\s+(?:class|method|field|descriptor)\b.*\b(?:not found|does not exist|unresolved|cannot be resolved)\b", flags=re.I),
+    _r("unresolved_mapping_target", r"\b(?:refmap|mapping)\s+entry\b.*\b(?:not found|missing|unresolved)\b", flags=re.I),
+    _r("missing_registration", r"\bmissing\s+(?:required\s+)?(?:registration|registry entry|resource|mod metadata|metadata)\b", flags=re.I),
+    _r("missing_registration", r"\b(?:required\s+)?(?:registration|registry entry|resource|mod metadata|metadata(?:\s+file)?)\b.*\b(?:is missing|not found|does not exist)\b", flags=re.I),
     # --- Build / compile errors ---
     _r("build_error", r"^\s*FAILURE: Build failed with an exception"),
     _r("build_error", r"\berror: (?:cannot find symbol|incompatible types|package \S+ does not exist|.+ is not abstract and does not override)"),
@@ -111,6 +133,19 @@ _CAUSED_BY = re.compile(r"^\s*Caused by: ((?:[\w.$]+))(?::\s*(.*))?")
 _LUA_LOC = re.compile(r'(?:\[string "([^"]+)"\]|((?:[\w./\\-]+)?[\w-]+\.lua)):(\d+):')
 _LUA_TRACE_START = re.compile(r"stack traceback:")
 _BUILD_LOC = re.compile(r"([^\s:]+\.(?:java|kt)):(\d+)(?::\d+)?:?\s*(?:error:)?")
+_MIXIN_CONFIG_CLASS_LOC = re.compile(r"([A-Za-z0-9_./\\-]+\.json:[A-Za-z0-9_.$]+)")
+_MIXIN_CONFIG_FILE_LOC = re.compile(r"([A-Za-z0-9_./\\-]*mixin[A-Za-z0-9_./\\-]*\.json)", re.I)
+_STATIC_FILE_PATH = re.compile(
+    r"([A-Za-z0-9_./\\-]+\.(?:json|toml|mcmeta|ya?ml|cfg|properties|tsrg|srg|tiny|lang|xml|png|ogg|lua|java|kt))",
+    re.I,
+)
+_MAPPING_TARGET = re.compile(
+    r"(L[A-Za-z0-9_/$]+;[A-Za-z0-9_$<>]+(?:\([^)]*\)[A-Z\[][A-Za-z0-9_/$;]*)?"
+    r"|[A-Za-z_][\w$]*(?:/[A-Za-z_][\w$]*)+(?:#[A-Za-z0-9_$<>]+(?:\([^)]*\)[A-Z\[][A-Za-z0-9_/$;]*)?|\.[A-Za-z_][\w$<>]+)"
+    r"|[a-z_][\w$]*(?:/[a-z_][\w$]*)+/[A-Z][\w$]*"
+    r"|[a-z_][\w$]*(?:\.[a-z_][\w$]*)*\.[A-Z][\w$]*#[A-Za-z0-9_$<>]+(?:\([^)]*\)[A-Z\[][A-Za-z0-9_/$;]*)?)"
+)
+_REGISTRATION_ID = re.compile(r"(?<![:/\w])([a-z][a-z0-9_.-]*:[a-z0-9_][a-z0-9_./-]*)")
 _TICK = re.compile(r"\btick[ =:#]*(\d+)\b", re.I)
 
 
@@ -131,6 +166,54 @@ class Diagnostic:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def _normalize_location_token(token: str) -> str:
+    return token.strip(" \t\r\n'\"()[]{}<>").rstrip(".,;:")
+
+
+def _extract_mixin_location(lines: Iterable[str]) -> str | None:
+    """Extract a normalized mixin config token (e.g. ``mod.mixins.json:MyMixin``)."""
+    materialized = list(lines)
+    for raw in materialized:
+        m = _MIXIN_CONFIG_CLASS_LOC.search(raw)
+        if m:
+            cleaned = _normalize_location_token(m.group(1))
+            if cleaned:
+                return cleaned
+    for raw in materialized:
+        m = _MIXIN_CONFIG_FILE_LOC.search(raw)
+        if m:
+            cleaned = _normalize_location_token(m.group(1))
+            if cleaned:
+                return cleaned
+    return None
+
+
+def _extract_static_check_location(category: str, line: str) -> str | None:
+    """Extract a normalized config, mapping target, or resource/registration location."""
+    if category == "mixin_config_error":
+        mixin_loc = _extract_mixin_location((line,))
+        if mixin_loc:
+            return mixin_loc
+        m = _STATIC_FILE_PATH.search(line)
+        return _normalize_location_token(m.group(1)) if m else None
+    if category == "unresolved_mapping_target":
+        m = _MAPPING_TARGET.search(line)
+        if m:
+            return m.group(1).strip(" \t\r\n'\"[]{}<>").rstrip(".,:")
+        mixin_loc = _extract_mixin_location((line,))
+        if mixin_loc:
+            return mixin_loc
+        m = _STATIC_FILE_PATH.search(line)
+        return _normalize_location_token(m.group(1)) if m else None
+    if category == "missing_registration":
+        m = _STATIC_FILE_PATH.search(line)
+        if m:
+            return _normalize_location_token(m.group(1))
+        m = _REGISTRATION_ID.search(line)
+        return _normalize_location_token(m.group(1)) if m else None
+    return None
 
 
 def _is_stack_continuation(raw: str) -> bool:
@@ -283,8 +366,12 @@ def classify_lines(lines: Iterable[str], source: str | None = None) -> list[Diag
                         break
         elif category == "state_desync":
             pass
+        elif category in _STATIC_CHECK_CATEGORIES:
+            diag.file = _extract_static_check_location(category, line)
+            diag.line = None
         else:
             diag.stack, diag.file, diag.line, diag.caused_by = _collect_java_stack(lines, idx)
+            consumed_lines = [line]
             j = idx + 1
             seen_frame = False
             budget = 3
@@ -293,6 +380,7 @@ def classify_lines(lines: Iterable[str], source: str | None = None) -> list[Diag
                 if _is_stack_continuation(raw):
                     seen_frame = True
                     consumed.add(j)
+                    consumed_lines.append(raw)
                     span_end = j
                     j += 1
                     continue
@@ -301,6 +389,7 @@ def classify_lines(lines: Iterable[str], source: str | None = None) -> list[Diag
                     same_category = any(rule.category == category for rule in RULES if rule.pattern.search(raw))
                     if same_category:
                         consumed.add(j)
+                        consumed_lines.append(raw)
                         span_end = j
                         if diag.exception is None:
                             e2 = _JAVA_EXCEPTION.search(raw)
@@ -309,6 +398,11 @@ def classify_lines(lines: Iterable[str], source: str | None = None) -> list[Diag
                         j += 1
                         continue
                 break
+            if category == "mixin_injection_error":
+                mixin_loc = _extract_mixin_location(consumed_lines)
+                if mixin_loc:
+                    diag.file = mixin_loc
+                    diag.line = None
         lo = max(0, idx - CONTEXT_BEFORE)
         hi = min(len(lines), max(idx + CONTEXT_AFTER, span_end) + 1)
         diag.context = lines[lo:hi]
