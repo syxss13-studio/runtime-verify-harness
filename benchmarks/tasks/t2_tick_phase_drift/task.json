@@ -1,0 +1,85 @@
+{
+  "task_id": "t2_tick_phase_drift",
+  "task_class": "T2",
+  "title": "Tick-phase race isolation (PRE vs POST tick priority drift and late Lua hook binding)",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "versions_lock": "versions.lock",
+  "pipeline": "pipeline.json",
+  "failing_scenarios": [
+    "tick_phase_pre_drift",
+    "late_lua_hook_binding"
+  ],
+  "regression_scenarios": [
+    "singleplayer_baseline_sync"
+  ],
+  "ground_truth": {
+    "category": "state_desync",
+    "location": "src/main/java/studio/example/events/TickSyncListener.java:64",
+    "minimal_diff_files": [
+      "src/main/java/studio/example/events/TickSyncListener.java",
+      "scripts/sync_patch/lifecycle_hooks.lua"
+    ],
+    "scenario_expectations": {
+      "tick_phase_pre_drift": {
+        "failed_stage": "assertions",
+        "diagnostic_category": "state_desync",
+        "first_divergence": {
+          "invariant": "client_server_state_equal",
+          "path": "players.scripted_client.inventory.coins",
+          "tick": 180
+        }
+      },
+      "late_lua_hook_binding": {
+        "failed_stage": "assertions",
+        "diagnostic_category": "state_desync",
+        "first_divergence": {
+          "invariant": "client_server_state_equal",
+          "path": "players.scripted_client.inventory.coins",
+          "tick": 120
+        }
+      }
+    }
+  },
+  "gates": {
+    "implemented": [
+      "build_gate",
+      "headless_boot",
+      "invariant_checks"
+    ],
+    "static_check": {
+      "status": "planned",
+      "targets": [
+        "src/main/java/studio/example/events/TickSyncListener.java",
+        "scripts/sync_patch/lifecycle_hooks.lua"
+      ]
+    }
+  },
+  "candidates": {
+    "baseline": {
+      "manifest": "manifests/baseline.json",
+      "pipeline": "pipeline.json",
+      "modified_files": [],
+      "expected_verdict": "fail"
+    },
+    "regressing_candidate": {
+      "manifest": "manifests/regressing_candidate.json",
+      "pipeline": "pipeline.regressing_candidate.json",
+      "modified_files": [
+        "src/main/java/studio/example/events/TickSyncListener.java",
+        "src/main/java/studio/example/events/LegacySyncBridge.java"
+      ],
+      "expected_verdict": "fail",
+      "expected_diff_verdict": "regressed"
+    },
+    "clean_fix_candidate": {
+      "manifest": "manifests/clean_fix_candidate.json",
+      "pipeline": "pipeline.clean_fix_candidate.json",
+      "modified_files": [
+        "src/main/java/studio/example/events/TickSyncListener.java",
+        "scripts/sync_patch/lifecycle_hooks.lua"
+      ],
+      "expected_verdict": "pass",
+      "expected_diff_verdict": "improved"
+    }
+  }
+}

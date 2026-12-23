@@ -1,0 +1,95 @@
+{
+  "name": "t4-multifile-refactor-clean-fix-candidate",
+  "patch": "clean_fix_candidate",
+  "environment": {
+    "baseline_label": "mock_runtime_harness_baseline",
+    "task_id": "t4_multifile_refactor",
+    "task_class": "T4",
+    "versions": "versions.lock",
+    "side": "dedicated_server",
+    "runtime": "mock"
+  },
+  "workdir": ".",
+  "output_dir": "out/clean_fix_candidate",
+  "clean_paths": [
+    "state"
+  ],
+  "stages": {
+    "build_gate": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "build",
+        "--manifest",
+        "manifests/clean_fix_candidate.json",
+        "--state-dir",
+        "state"
+      ],
+      "timeout_seconds": 60
+    },
+    "headless_boot": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "boot",
+        "--manifest",
+        "manifests/clean_fix_candidate.json",
+        "--state-dir",
+        "state"
+      ],
+      "ready_patterns": [
+        "Done \\(.*\\)! For help, type"
+      ],
+      "timeout_seconds": 20,
+      "stop_input": "stop\n",
+      "shutdown_grace_seconds": 5
+    },
+    "invariant_checks": {
+      "invariants": [
+        {
+          "name": "build_succeeded",
+          "type": "log_contains",
+          "pattern": "BUILD SUCCESSFUL"
+        },
+        {
+          "name": "no_sync_warning",
+          "type": "log_absent",
+          "pattern": "client value differs from server value"
+        },
+        {
+          "name": "client_server_state_equal",
+          "type": "state_sync",
+          "server": "state/server_state.json",
+          "client": "state/client_state.json",
+          "paths": [
+            "players",
+            "world"
+          ],
+          "tick_paths": [
+            "ticks"
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "inventory_channel_rename",
+      "env": {
+        "MOCK_SCENARIO": "inventory_channel_rename"
+      }
+    },
+    {
+      "name": "world_save_sync_regression",
+      "env": {
+        "MOCK_SCENARIO": "world_save_sync_regression"
+      }
+    },
+    {
+      "name": "player_login_sync_regression",
+      "env": {
+        "MOCK_SCENARIO": "player_login_sync_regression"
+      }
+    }
+  ]
+}

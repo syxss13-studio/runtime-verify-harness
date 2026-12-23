@@ -1,0 +1,63 @@
+{
+  "description": "T1 regressing candidate: fixes target descriptor rename but breaks vanilla_tick_regression with an unintended priority shift.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t1_mixin_ordering",
+  "task_class": "T1",
+  "variant": "regressing_candidate",
+  "modified_files": [
+    "src/main/resources/sync_patch.mixins.json",
+    "src/main/java/studio/example/mixin/ServerTickMixin.java",
+    "src/main/java/studio/example/mixin/VanillaTickBridge.java"
+  ],
+  "sources": [
+    "src/main/java/studio/example/mixin/ServerTickMixin.java",
+    "src/main/java/studio/example/mixin/RewardBonusMixin.java",
+    "src/main/java/studio/example/mixin/BaseInventoryMixin.java",
+    "src/main/java/studio/example/mixin/VanillaTickBridge.java",
+    "src/main/resources/sync_patch.mixins.json"
+  ],
+  "mods": [
+    "sync_patch",
+    "base_sync"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "mixin_target_renamed": {
+      "mixin_migration": {
+        "target_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "expected_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "mixins": [
+          { "name": "BaseInventoryMixin", "priority": 1000 },
+          { "name": "RewardBonusMixin", "priority": 1100 }
+        ],
+        "expected_order": ["BaseInventoryMixin", "RewardBonusMixin"],
+        "bonus_coins": 5
+      }
+    },
+    "mixin_priority_inversion": {
+      "mixin_migration": {
+        "target_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "expected_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "mixins": [
+          { "name": "BaseInventoryMixin", "priority": 1000 },
+          { "name": "RewardBonusMixin", "priority": 1100 }
+        ],
+        "expected_order": ["BaseInventoryMixin", "RewardBonusMixin"],
+        "bonus_coins": 5
+      }
+    },
+    "vanilla_tick_regression": {
+      "mixin_migration": {
+        "target_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "expected_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "mixins": [
+          { "name": "BaseInventoryMixin", "priority": 1000 },
+          { "name": "RewardBonusMixin", "priority": 800 }
+        ],
+        "expected_order": ["BaseInventoryMixin", "RewardBonusMixin"],
+        "bonus_coins": 5
+      }
+    }
+  }
+}

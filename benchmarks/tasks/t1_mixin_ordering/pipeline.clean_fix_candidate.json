@@ -1,0 +1,115 @@
+{
+  "name": "t1-mixin-ordering-clean-fix-candidate",
+  "patch": "clean_fix_candidate",
+  "environment": {
+    "baseline_label": "mock_runtime_harness_baseline",
+    "task_id": "t1_mixin_ordering",
+    "task_class": "T1",
+    "versions": "versions.lock",
+    "side": "dedicated_server",
+    "runtime": "mock"
+  },
+  "workdir": ".",
+  "output_dir": "out/clean_fix_candidate",
+  "clean_paths": [
+    "state"
+  ],
+  "stages": {
+    "build_gate": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "build",
+        "--manifest",
+        "manifests/clean_fix_candidate.json",
+        "--state-dir",
+        "state"
+      ],
+      "timeout_seconds": 60
+    },
+    "headless_boot": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "boot",
+        "--manifest",
+        "manifests/clean_fix_candidate.json",
+        "--state-dir",
+        "state"
+      ],
+      "ready_patterns": [
+        "Done \\(.*\\)! For help, type"
+      ],
+      "timeout_seconds": 20,
+      "stop_input": "stop\n",
+      "shutdown_grace_seconds": 5
+    },
+    "invariant_checks": {
+      "invariants": [
+        {
+          "name": "build_succeeded",
+          "type": "log_contains",
+          "pattern": "BUILD SUCCESSFUL"
+        },
+        {
+          "name": "mixins_applied",
+          "type": "log_contains",
+          "pattern": "Mixin configurations applied"
+        },
+        {
+          "name": "mixin_application_order",
+          "type": "log_order",
+          "patterns": [
+            "\\[mixin:order\\] BaseInventoryMixin applied",
+            "\\[mixin:order\\] RewardBonusMixin applied"
+          ]
+        },
+        {
+          "name": "mixin_bonus_coins",
+          "type": "state_equals",
+          "file": "state/server_state.json",
+          "expected": {
+            "players.scripted_client.inventory.coins": 20,
+            "mixin_order.applied": [
+              "BaseInventoryMixin",
+              "RewardBonusMixin"
+            ]
+          }
+        },
+        {
+          "name": "client_server_state_equal",
+          "type": "state_sync",
+          "server": "state/server_state.json",
+          "client": "state/client_state.json",
+          "paths": [
+            "players",
+            "world"
+          ],
+          "tick_paths": [
+            "ticks"
+          ]
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "mixin_target_renamed",
+      "env": {
+        "MOCK_SCENARIO": "mixin_target_renamed"
+      }
+    },
+    {
+      "name": "mixin_priority_inversion",
+      "env": {
+        "MOCK_SCENARIO": "mixin_priority_inversion"
+      }
+    },
+    {
+      "name": "vanilla_tick_regression",
+      "env": {
+        "MOCK_SCENARIO": "vanilla_tick_regression"
+      }
+    }
+  ]
+}

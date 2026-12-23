@@ -1,0 +1,103 @@
+{
+  "name": "t2-tick-phase-drift-baseline",
+  "patch": "baseline",
+  "environment": {
+    "baseline_label": "mock_runtime_harness_baseline",
+    "task_id": "t2_tick_phase_drift",
+    "task_class": "T2",
+    "versions": "versions.lock",
+    "side": "dedicated_server",
+    "runtime": "mock"
+  },
+  "workdir": ".",
+  "output_dir": "out/baseline",
+  "clean_paths": [
+    "state"
+  ],
+  "stages": {
+    "build_gate": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "build",
+        "--manifest",
+        "manifests/baseline.json",
+        "--state-dir",
+        "state"
+      ],
+      "timeout_seconds": 60
+    },
+    "headless_boot": {
+      "command": [
+        "{python}",
+        "../../../examples/mock_runtime.py",
+        "boot",
+        "--manifest",
+        "manifests/baseline.json",
+        "--state-dir",
+        "state"
+      ],
+      "ready_patterns": [
+        "Done \\(.*\\)! For help, type"
+      ],
+      "timeout_seconds": 20,
+      "stop_input": "stop\n",
+      "shutdown_grace_seconds": 5
+    },
+    "invariant_checks": {
+      "invariants": [
+        {
+          "name": "build_succeeded",
+          "type": "log_contains",
+          "pattern": "BUILD SUCCESSFUL"
+        },
+        {
+          "name": "client_server_state_equal",
+          "type": "state_sync",
+          "server": "state/server_state.json",
+          "client": "state/client_state.json",
+          "paths": [
+            "players",
+            "world"
+          ],
+          "tick_paths": [
+            "ticks"
+          ]
+        },
+        {
+          "name": "tick_phase_commit_order",
+          "type": "log_order",
+          "patterns": [
+            "\\[tick:phase\\] Server tick mutation committed",
+            "\\[tick:phase\\] Client sync snapshot dispatched"
+          ]
+        },
+        {
+          "name": "no_sync_warning",
+          "type": "log_absent",
+          "pattern": "client value differs from server value"
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "tick_phase_pre_drift",
+      "env": {
+        "MOCK_SCENARIO": "tick_phase_pre_drift"
+      }
+    },
+    {
+      "name": "late_lua_hook_binding",
+      "env": {
+        "MOCK_SCENARIO": "late_lua_hook_binding"
+      }
+    },
+    {
+      "name": "singleplayer_baseline_sync",
+      "env": {
+        "MOCK_SCENARIO": "singleplayer_baseline_sync"
+      }
+    }
+  ]
+}

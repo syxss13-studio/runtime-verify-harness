@@ -1,0 +1,9 @@
+# Pinned environment lock for T2 (mock_runtime_harness_baseline).
+baseline_label = mock_runtime_harness_baseline
+task_id = t2_tick_phase_drift
+runtime = mock_runtime
+runtime_version = 1.0.0
+loader = forge-mod-loader
+loader_version = 47.2.0
+lua_runtime = luaj-5.2
+world_seed = 12345

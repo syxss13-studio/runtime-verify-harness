@@ -18,6 +18,8 @@ htmlcov/
 runtime-verify-out/
 examples/out/
 examples/state/
+benchmarks/tasks/*/out/
+benchmarks/tasks/*/state/
 
 # Editors / OS
 .idea/

@@ -1,0 +1,78 @@
+{
+  "task_id": "t4_multifile_refactor",
+  "task_class": "T4",
+  "title": "Regression-safe multi-file API rename refactor (ModBus.registerChannel -> ModBus.bindSyncChannel)",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "versions_lock": "versions.lock",
+  "pipeline": "pipeline.json",
+  "failing_scenarios": [
+    "inventory_channel_rename"
+  ],
+  "regression_scenarios": [
+    "world_save_sync_regression",
+    "player_login_sync_regression"
+  ],
+  "ground_truth": {
+    "category": "loader_api_mismatch",
+    "location": "src/main/java/studio/example/sync/InventorySyncAdapter.java:51",
+    "file": "InventorySyncAdapter.java",
+    "line": 51,
+    "minimal_diff_files": [
+      "src/main/java/studio/example/sync/SyncPatchMod.java",
+      "src/main/java/studio/example/sync/InventorySyncAdapter.java",
+      "src/main/java/studio/example/sync/WorldSaveSyncAdapter.java"
+    ],
+    "scenario_expectations": {
+      "inventory_channel_rename": {
+        "failed_stage": "boot",
+        "diagnostic_category": "loader_api_mismatch",
+        "file": "InventorySyncAdapter.java",
+        "line": 51
+      }
+    }
+  },
+  "gates": {
+    "implemented": [
+      "build_gate",
+      "headless_boot",
+      "invariant_checks"
+    ],
+    "static_check": {
+      "status": "planned",
+      "targets": [
+        "src/main/java/studio/example/sync/SyncPatchMod.java",
+        "src/main/java/studio/example/sync/InventorySyncAdapter.java",
+        "src/main/java/studio/example/sync/WorldSaveSyncAdapter.java"
+      ]
+    }
+  },
+  "candidates": {
+    "baseline": {
+      "manifest": "manifests/baseline.json",
+      "pipeline": "pipeline.json",
+      "modified_files": [],
+      "expected_verdict": "fail"
+    },
+    "regressing_candidate": {
+      "manifest": "manifests/regressing_candidate.json",
+      "pipeline": "pipeline.regressing_candidate.json",
+      "modified_files": [
+        "src/main/java/studio/example/sync/SyncPatchMod.java",
+        "src/main/java/studio/example/sync/InventorySyncAdapter.java"
+      ],
+      "expected_verdict": "fail",
+      "expected_diff_verdict": "regressed"
+    },
+    "clean_fix_candidate": {
+      "manifest": "manifests/clean_fix_candidate.json",
+      "pipeline": "pipeline.clean_fix_candidate.json",
+      "modified_files": [
+        "src/main/java/studio/example/sync/SyncPatchMod.java",
+        "src/main/java/studio/example/sync/InventorySyncAdapter.java",
+        "src/main/java/studio/example/sync/WorldSaveSyncAdapter.java"
+      ],
+      "expected_verdict": "pass",
+      "expected_diff_verdict": "improved"
+    }
+  }
+}

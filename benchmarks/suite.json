@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "runtime-verify-protocol-t1-t4",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "description": "Declarative mock-runtime benchmark task bundles for protocol classes T1 through T4 (BENCHMARK_PROTOCOL.md). Harness baseline fixtures only; no model scores are included.",
+  "protocol_reference": "BENCHMARK_PROTOCOL.md",
+  "supported_gates": [
+    "build_gate",
+    "headless_boot",
+    "invariant_checks"
+  ],
+  "planned_gates": [
+    "static_check"
+  ],
+  "metrics_schema_ready": [
+    "SPR",
+    "pass@k",
+    "RCLP",
+    "SRR",
+    "MRIG",
+    "CDR"
+  ],
+  "tasks": [
+    {
+      "task_id": "t1_mixin_ordering",
+      "task_class": "T1",
+      "title": "Cross-version mixin migration (renamed target descriptor & priority inversion)",
+      "path": "tasks/t1_mixin_ordering",
+      "task_manifest": "tasks/t1_mixin_ordering/task.json",
+      "pipeline": "tasks/t1_mixin_ordering/pipeline.json"
+    },
+    {
+      "task_id": "t2_tick_phase_drift",
+      "task_class": "T2",
+      "title": "Tick-phase race isolation (PRE vs POST tick & late Lua hook binding)",
+      "path": "tasks/t2_tick_phase_drift",
+      "task_manifest": "tasks/t2_tick_phase_drift/task.json",
+      "pipeline": "tasks/t2_tick_phase_drift/pipeline.json"
+    },
+    {
+      "task_id": "t3_log_root_cause",
+      "task_class": "T3",
+      "title": "Deterministic log-to-patch root-cause localization (downstream symptom vs upstream hook config)",
+      "path": "tasks/t3_log_root_cause",
+      "task_manifest": "tasks/t3_log_root_cause/task.json",
+      "pipeline": "tasks/t3_log_root_cause/pipeline.json"
+    },
+    {
+      "task_id": "t4_multifile_refactor",
+      "task_class": "T4",
+      "title": "Regression-safe multi-file API rename refactor",
+      "path": "tasks/t4_multifile_refactor",
+      "task_manifest": "tasks/t4_multifile_refactor/task.json",
+      "pipeline": "tasks/t4_multifile_refactor/pipeline.json"
+    }
+  ]
+}

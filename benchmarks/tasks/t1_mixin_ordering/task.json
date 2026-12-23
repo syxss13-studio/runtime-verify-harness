@@ -1,0 +1,88 @@
+{
+  "task_id": "t1_mixin_ordering",
+  "task_class": "T1",
+  "title": "Cross-version mixin migration with renamed target descriptor and shifted injection priority",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "versions_lock": "versions.lock",
+  "pipeline": "pipeline.json",
+  "failing_scenarios": [
+    "mixin_target_renamed",
+    "mixin_priority_inversion"
+  ],
+  "regression_scenarios": [
+    "vanilla_tick_regression"
+  ],
+  "ground_truth": {
+    "category": "mixin_injection_error",
+    "location": "src/main/resources/sync_patch.mixins.json:ServerTickMixin",
+    "file": "ServerTickMixin.java",
+    "line": 42,
+    "minimal_diff_files": [
+      "src/main/resources/sync_patch.mixins.json",
+      "src/main/java/studio/example/mixin/ServerTickMixin.java",
+      "src/main/java/studio/example/mixin/RewardBonusMixin.java"
+    ],
+    "scenario_expectations": {
+      "mixin_target_renamed": {
+        "failed_stage": "boot",
+        "diagnostic_category": "mixin_injection_error",
+        "file": "ServerTickMixin.java",
+        "line": 42
+      },
+      "mixin_priority_inversion": {
+        "failed_stage": "assertions",
+        "failed_invariants": [
+          "mixin_application_order",
+          "mixin_bonus_coins"
+        ],
+        "first_divergence": {
+          "invariant": "mixin_application_order",
+          "event_index": 1
+        }
+      }
+    }
+  },
+  "gates": {
+    "implemented": [
+      "build_gate",
+      "headless_boot",
+      "invariant_checks"
+    ],
+    "static_check": {
+      "status": "planned",
+      "targets": [
+        "src/main/resources/sync_patch.mixins.json"
+      ]
+    }
+  },
+  "candidates": {
+    "baseline": {
+      "manifest": "manifests/baseline.json",
+      "pipeline": "pipeline.json",
+      "modified_files": [],
+      "expected_verdict": "fail"
+    },
+    "regressing_candidate": {
+      "manifest": "manifests/regressing_candidate.json",
+      "pipeline": "pipeline.regressing_candidate.json",
+      "modified_files": [
+        "src/main/resources/sync_patch.mixins.json",
+        "src/main/java/studio/example/mixin/ServerTickMixin.java",
+        "src/main/java/studio/example/mixin/VanillaTickBridge.java"
+      ],
+      "expected_verdict": "fail",
+      "expected_diff_verdict": "regressed"
+    },
+    "clean_fix_candidate": {
+      "manifest": "manifests/clean_fix_candidate.json",
+      "pipeline": "pipeline.clean_fix_candidate.json",
+      "modified_files": [
+        "src/main/resources/sync_patch.mixins.json",
+        "src/main/java/studio/example/mixin/ServerTickMixin.java",
+        "src/main/java/studio/example/mixin/RewardBonusMixin.java"
+      ],
+      "expected_verdict": "pass",
+      "expected_diff_verdict": "improved"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "description": "T1 baseline manifest: renamed ServerTick target descriptor and inverted mixin priority across two mixins.",
+  "baseline_label": "mock_runtime_harness_baseline",
+  "task_id": "t1_mixin_ordering",
+  "task_class": "T1",
+  "variant": "baseline",
+  "modified_files": [],
+  "sources": [
+    "src/main/java/studio/example/mixin/ServerTickMixin.java",
+    "src/main/java/studio/example/mixin/RewardBonusMixin.java",
+    "src/main/java/studio/example/mixin/BaseInventoryMixin.java",
+    "src/main/resources/sync_patch.mixins.json"
+  ],
+  "mods": [
+    "sync_patch",
+    "base_sync"
+  ],
+  "mixin_config_valid": true,
+  "inject": "none",
+  "scenarios": {
+    "mixin_target_renamed": {
+      "mixin_migration": {
+        "mixin_class": "sync_patch.mixins.json:ServerTickMixin",
+        "mixin_file": "ServerTickMixin.java",
+        "mixin_line": 42,
+        "mixin_fqcn": "studio.example.mixin.ServerTickMixin.onSyncPlayers",
+        "target_descriptor": "Lstudio/example/ServerTick;syncPlayers()V",
+        "expected_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V"
+      }
+    },
+    "mixin_priority_inversion": {
+      "mixin_migration": {
+        "target_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "expected_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "mixins": [
+          { "name": "BaseInventoryMixin", "priority": 1000 },
+          { "name": "RewardBonusMixin", "priority": 900 }
+        ],
+        "expected_order": ["BaseInventoryMixin", "RewardBonusMixin"],
+        "bonus_coins": 5
+      }
+    },
+    "vanilla_tick_regression": {
+      "mixin_migration": {
+        "target_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "expected_descriptor": "Lstudio/example/ServerTick;flushPlayerState(I)V",
+        "mixins": [
+          { "name": "BaseInventoryMixin", "priority": 1000 },
+          { "name": "RewardBonusMixin", "priority": 1100 }
+        ],
+        "expected_order": ["BaseInventoryMixin", "RewardBonusMixin"],
+        "bonus_coins": 5
+      }
+    }
+  }
+}
