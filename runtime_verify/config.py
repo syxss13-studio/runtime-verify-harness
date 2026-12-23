@@ -10,11 +10,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-STAGE_ORDER = ("build_gate", "headless_boot", "invariant_checks")
+STAGE_ORDER = ("build_gate", "static_check", "headless_boot", "invariant_checks")
 
 # Trace stage keys follow the names used in Engineering Note 02.
 TRACE_STAGE_NAMES = {
     "build_gate": "build",
+    "static_check": "static_check",
     "headless_boot": "boot",
     "invariant_checks": "assertions",
 }
@@ -86,6 +87,14 @@ class BuildGateConfig:
 
 
 @dataclass
+class StaticCheckConfig:
+    command: list[str] | str
+    timeout_seconds: float = 120.0
+    env: dict[str, str] = field(default_factory=dict)
+    failure_patterns: list[re.Pattern[str]] = field(default_factory=list)
+
+
+@dataclass
 class HeadlessBootConfig:
     command: list[str] | str
     ready_patterns: list[re.Pattern[str]]
@@ -135,6 +144,18 @@ def _parse_build(raw: Any, where: str) -> BuildGateConfig:
     return BuildGateConfig(
         command=_command(raw.get("command"), where),
         timeout_seconds=_number(raw.get("timeout_seconds"), f"{where}.timeout_seconds", 600.0),
+        env=_env(raw.get("env"), f"{where}.env"),
+        failure_patterns=[_compile(p, f"{where}.failure_patterns") for p in failures],
+    )
+
+
+def _parse_static_check(raw: Any, where: str) -> StaticCheckConfig:
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}: must be a table/object")
+    failures = _str_list(raw.get("failure_patterns"), f"{where}.failure_patterns")
+    return StaticCheckConfig(
+        command=_command(raw.get("command"), where),
+        timeout_seconds=_number(raw.get("timeout_seconds"), f"{where}.timeout_seconds", 120.0),
         env=_env(raw.get("env"), f"{where}.env"),
         failure_patterns=[_compile(p, f"{where}.failure_patterns") for p in failures],
     )
@@ -240,6 +261,7 @@ def _parse_invariants(raw: Any, where: str) -> list[Invariant]:
 
 _PARSERS = {
     "build_gate": _parse_build,
+    "static_check": _parse_static_check,
     "headless_boot": _parse_boot,
     "invariant_checks": _parse_invariants,
 }

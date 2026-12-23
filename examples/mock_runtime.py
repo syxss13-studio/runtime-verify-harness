@@ -7,6 +7,8 @@ verification harness has to interpret:
 
 * build step: parses the patch manifest and "compiles" it, failing the way a
   Java compiler fails on a missing symbol;
+* static_check step: validates mixin configurations and resource manifests
+  before booting the server;
 * boot step: prints loader-style startup logs, applies mixin-style injections,
   loads Lua-style hooks, then either prints a ready marker or a fatal error;
 * scenario step: simulates a fixed number of ticks with a scripted client,
@@ -18,6 +20,7 @@ passing runs and realistic failures:
 
   none          everything works
   build         compile error (missing/renamed API after a migration)
+  static_check  static mixin configuration / refmap validation error
   mixin         mixin injection target cannot be resolved at class load
   loader_api    linkage error from a loader API change (NoSuchMethodError)
   lua           Lua hook wrapper calls a nil value
@@ -37,7 +40,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TICKS = 300
-FAULTS = ("none", "build", "mixin", "loader_api", "lua", "desync", "hang", "nondeterministic")
+FAULTS = ("none", "build", "static_check", "mixin", "loader_api", "lua", "desync", "hang", "nondeterministic")
 
 
 def log(msg: str) -> None:
@@ -64,11 +67,20 @@ def do_build(manifest: dict, inject: str) -> int:
         log("FAILURE: Build failed with an exception.")
         log("> Task :compileJava FAILED")
         return 1
-    if manifest.get("mixin_config_valid", True) is not True:
-        log("FAILURE: mixin configuration is malformed")
-        return 1
     log(f"  compiled {len(sources)} source file(s)")
     log("BUILD SUCCESSFUL")
+    return 0
+
+
+def do_static_check(manifest: dict, inject: str) -> int:
+    log("> Task :staticCheck")
+    log("  validating mixin configurations and resource manifests")
+    if inject == "static_check" or manifest.get("mixin_config_valid", True) is not True:
+        log("ERROR: sync_patch.mixins.json: target class 'studio.example.ServerTick' missing refmap entry")
+        log("STATIC CHECK FAILED: mixin configuration validation error")
+        return 1
+    log("  validated mixin configurations against pinned mappings")
+    log("STATIC CHECK PASSED")
     return 0
 
 
@@ -168,7 +180,7 @@ def do_scenario(inject: str, state_dir: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("build", "boot"))
+    parser.add_argument("step", choices=("build", "static_check", "boot"))
     parser.add_argument("--manifest", default=str(HERE / "patch_manifest.json"))
     parser.add_argument("--inject", choices=FAULTS, default=os.environ.get("MOCK_INJECT", "none"))
     parser.add_argument("--state-dir", default=str(HERE / "state"))
@@ -179,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
         inject = manifest.get("inject", "none")
     if args.step == "build":
         return do_build(manifest, inject)
+    if args.step == "static_check":
+        return do_static_check(manifest, inject)
     return do_boot(manifest, inject, Path(args.state_dir))
 
 

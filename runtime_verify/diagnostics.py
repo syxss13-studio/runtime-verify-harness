@@ -27,6 +27,7 @@ CATEGORIES = (
     "lua_runtime_error",
     "state_desync",
     "build_error",
+    "static_check_error",
     "out_of_memory",
     "runtime_exception",
 )

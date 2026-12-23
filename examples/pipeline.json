@@ -20,6 +20,14 @@
       ],
       "timeout_seconds": 60
     },
+    "static_check": {
+      "command": [
+        "{python}",
+        "mock_runtime.py",
+        "static_check"
+      ],
+      "timeout_seconds": 30
+    },
     "headless_boot": {
       "command": [
         "{python}",
@@ -107,6 +115,12 @@
       "name": "build_error",
       "env": {
         "MOCK_INJECT": "build"
+      }
+    },
+    {
+      "name": "static_check_error",
+      "env": {
+        "MOCK_INJECT": "static_check"
       }
     },
     {
