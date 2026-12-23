@@ -36,7 +36,7 @@
       "regression_scenarios": ["clean_boot"],
       "ground_truth": {
         "category": "mixin_injection_error",
-        "location": "ServerTick.java"
+        "location": "sync_patch.mixins.json:ServerTickMixin"
       },
       "d_min": {
         "files": ["src/main/resources/sync_patch.mixins.json"],

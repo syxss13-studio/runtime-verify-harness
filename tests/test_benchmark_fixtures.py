@@ -122,8 +122,10 @@ class BenchmarkBundleExecutionTests(unittest.TestCase):
         self.assertEqual(fatal["verdict"], "fail")
         self.assertEqual(fatal["failed_stage"], "boot")
         self.assertEqual(fatal["diagnostics"][0]["category"], task["ground_truth"]["category"])
-        self.assertEqual(fatal["diagnostics"][0]["file"], "ServerTickMixin.java")
-        self.assertEqual(fatal["diagnostics"][0]["line"], 42)
+        # Mixin injection errors are located at the mixin config entry (PR #2),
+        # not at the Java stack frame that raised them.
+        self.assertEqual(fatal["diagnostics"][0]["file"], "sync_patch.mixins.json:ServerTickMixin")
+        self.assertIsNone(fatal["diagnostics"][0]["line"])
 
         # Silent priority inversion caught by log_order and state_equals
         silent = base["mixin_priority_inversion"]

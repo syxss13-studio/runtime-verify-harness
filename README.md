@@ -28,31 +28,6 @@ noisy.
 explicit invariants, and writes one structured JSON trace per scenario. Two
 traces (or two runs) can be compared to list what regressed and what was fixed.
 
-## Reproduce a fix that opens a new regression
-
-A real Node.js worker replays synthetic inventory events. A periodic reconciliation
-makes the final totals match even when the client was wrong at tick 2. The harness
-checks the history, so a final-state-only check cannot hide the bug.
-
-```bash
-python tools/worker_replay_demo.py --output-dir replay-evidence
-```
-
-Run from the repository root after installing the package (`python -m pip install .`).
-Requires Python 3.10+ and Node.js 22+; CI uses Node 24.24.0. Use a fresh output
-directory. No API key, game server or third-party assets required.
-
-| Implementation | Retried event | Two legitimate events in one tick | vs. baseline |
-|---|---|---|---|
-| Baseline | Fails at tick 2 | Passes | Reference |
-| Tick-based quick fix | Passes | Fails at tick 2 | Regressed |
-| Event-ID fix | Passes | Passes | Improved |
-
-Each cell is checked over three runs (18 total). This validates the harness and
-fixture only: no game engine or model was evaluated. See the
-[Voyager research proposal](docs/voyager-proposal.md) and
-[benchmark protocol](BENCHMARK_PROTOCOL.md) for the proposed next experiment.
-
 ## Architecture
 
 ```mermaid

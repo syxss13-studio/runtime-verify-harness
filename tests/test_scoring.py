@@ -534,7 +534,9 @@ class ScoreCliTests(unittest.TestCase):
         sc = json.loads(r1.stdout)
         self.assertEqual(sc["baseline_kind"], MOCK_BASELINE_KIND)
         self.assertTrue(sc["is_mock_baseline"])
-        self.assertIsNone(sc["SPR"]["static_check"])
+        # The example pipelines run the static_check stage, so its SPR is measured
+        # (5 of 6 samples pass build and static_check; build_error fails both).
+        self.assertAlmostEqual(sc["SPR"]["static_check"], 5 / 6)
         self.assertIsNone(sc["pass_at_3"])
         self.assertEqual(sc["RCLP"]["exact"], 1.0)
         self.assertEqual(sc["RCLP"]["category_only"], 1.0)
